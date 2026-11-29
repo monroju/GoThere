@@ -103,6 +103,13 @@ class DescentChainTest {
     }
 
     @Test
+    fun ancestorChoicesEmptyWhenMaxRoleIsSelf() {
+        val chain = bundle.chains.getValue("it_jure_sanguinis")
+        val selfOnly = chain.copy(lineage = chain.lineage.copy(maxRole = PlanBRole.ME))
+        assertEquals(emptyList<PlanBRole>(), selfOnly.ancestorChoices)
+    }
+
+    @Test
     fun pathJsonRoundTrips() {
         val chain = bundle.chains.getValue("ie_foreign_births_register")
         val p = PlanBPath(id = "a", type = "descent", countryCode = "ie", pathwayId = chain.pathwayId,
