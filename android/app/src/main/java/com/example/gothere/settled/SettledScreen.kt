@@ -308,11 +308,11 @@ private fun DaysTrackerSection(p: SettledProfile, config: TrackerConfig, paid: B
     val s = DaysTracker.summary(trips, p.arrival, today.year, today, config, p.permitType)
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {
-            Text(stringResource(R.string.settled_days_count, s.daysInCountry, s.year), style = MaterialTheme.typography.titleMedium)
+            Text(pluralStringResource(R.plurals.settled_days_count, s.daysInCountry, s.daysInCountry, s.year), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.settled_days_threshold, config.taxThresholdDays), style = MaterialTheme.typography.bodySmall)
-            Text(stringResource(R.string.settled_days_abroad, s.daysAbroad))
-            Text(stringResource(R.string.settled_days_longest, s.longestAbsence))
-            s.currentAbsence?.let { Text(stringResource(R.string.settled_days_current, it)) }
+            Text(pluralStringResource(R.plurals.settled_days_abroad, s.daysAbroad, s.daysAbroad))
+            Text(pluralStringResource(R.plurals.settled_days_longest, s.longestAbsence, s.longestAbsence))
+            s.currentAbsence?.let { Text(pluralStringResource(R.plurals.settled_days_current, it, it)) }
             s.warnings.forEach { w ->
                 val res = when (w) {
                     TrackerWarning.NEAR_TAX_THRESHOLD -> R.string.settled_warn_tax

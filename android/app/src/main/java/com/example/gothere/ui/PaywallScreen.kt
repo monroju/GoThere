@@ -174,8 +174,11 @@ fun PaywallDialog(
                 
                 Spacer(modifier = Modifier.height(16.dp))
                 
+                // "settled" = opened from Settled mode: same All Access products, Settled copy.
+                val isSettled = countryId == "settled"
                 Text(
-                    text = stringResource(R.string.paywall_unlock_country, countryName),
+                    text = if (isSettled) stringResource(R.string.paywall_settled_title)
+                        else stringResource(R.string.paywall_unlock_country, countryName),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -184,7 +187,8 @@ fun PaywallDialog(
                 Spacer(modifier = Modifier.height(8.dp))
                 
                 Text(
-                    text = stringResource(R.string.paywall_subtitle, countryName),
+                    text = if (isSettled) stringResource(R.string.paywall_settled_subtitle)
+                        else stringResource(R.string.paywall_subtitle, countryName),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center

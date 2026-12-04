@@ -711,7 +711,10 @@ private fun AppNavHost(
         ) { backStackEntry ->
             com.example.gothere.settled.SettledScreen(
                 highlightRule = backStackEntry.arguments?.getString("rule"),
-                onOpenPaywall = { onRequestPaywall("all") }
+                onOpenPaywall = {
+                    com.example.gothere.util.Analytics.paywallSource = "settled"
+                    onRequestPaywall("settled")
+                }
             )
         }
         composable(Route.GetHelp.route) {
