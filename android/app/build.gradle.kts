@@ -30,8 +30,8 @@ android {
         minSdk = 24
         // Play requires target API 36 by Aug 30 2026 or updates get rejected.
         targetSdk = 36
-        versionCode = 46
-        versionName = "1.15.4"
+        versionCode = 47
+        versionName = "1.15.5"
         vectorDrawables.useSupportLibrary = true
     }
 

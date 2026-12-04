@@ -29,11 +29,14 @@ import com.example.gothere.R
  * "not a government app" notice. Google Play's Misleading Claims policy requires
  * both for apps that present government information (rejection of 2026-10-31).
  * Keep in sync with the OFFICIAL SOURCES block in the Play store description
- * (every URL must load with HTTP 200 for a plain bot client from a US IP; checked 2026-11-25).
+ * (every URL must load with HTTP 200 for a plain bot client from a US IP; checked 2026-11-25; Spain swapped to BOE 2026-12-04 like the listing).
  */
 object OfficialSources {
     val byCountry: Map<String, List<String>> = mapOf(
-        "spain" to listOf("https://www.exteriores.gob.es/en/ServiciosAlCiudadano/Paginas/Conoce-Espana.aspx"),
+        "spain" to listOf(
+            "https://www.boe.es/buscar/act.php?id=BOE-A-2024-24099",
+            "https://www.boe.es/buscar/act.php?id=BOE-A-2013-10074"
+        ),
         "canada" to listOf("https://ircc.canada.ca"),
         "portugal" to listOf(
             "https://www.gov.pt/guias/migrantes-vistos-e-autorizacoes-para-entrar-e-viver-em-portugal",
