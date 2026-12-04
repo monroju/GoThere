@@ -1,0 +1,116 @@
+package com.example.gothere.settled
+
+import java.time.LocalDate
+
+/**
+ * Settled mode (post move) data types. Rule facts never live here: they come from
+ * assets/settled/es_rules.json (mirrored to iOS). Keep field names in step with
+ * the iOS SettledModels.swift and the shared vectors in src/test/resources/settled.
+ */
+
+enum class PermitType { NLV, DNV, STUDENT, OTHER }
+enum class Nationality { US, UK, OTHER }
+enum class LicenceCountry { US, UK, EU, OTHER, NONE }
+enum class AgeBracket { UNDER_65, AGE_65_PLUS }
+
+data class SettledProfile(
+    val country: String = "ES",
+    val permitType: PermitType,
+    val permitIssue: LocalDate? = null,
+    val permitExpiry: LocalDate? = null,
+    val arrival: LocalDate,
+    val padron: LocalDate? = null,
+    val socialSecurity: LocalDate? = null,
+    val nationality: Nationality,
+    val licenceCountry: LicenceCountry = LicenceCountry.NONE,
+    val ageBracket: AgeBracket = AgeBracket.UNDER_65,
+    val usTaxpayer: Boolean = false,
+    val beckham: Boolean = false,
+)
+
+enum class Tier { FREE, PAID }
+enum class Category { RESIDENCY, PADRON, DRIVING, HEALTHCARE, CITIZENSHIP, TAX_ES, TAX_US }
+
+/** When a rule fires. */
+sealed class Trigger {
+    /** anchor date + offset; optional repeat every N months from the anchor; optional snap to 31 Dec. */
+    data class Anchor(
+        val anchor: String,
+        val years: Int = 0,
+        val months: Int = 0,
+        val days: Int = 0,
+        val repeatMonths: Int = 0,
+        val alignYearEnd: Boolean = false,
+    ) : Trigger()
+
+    /** Same calendar day every year, e.g. 31 March. */
+    data class Annual(val month: Int, val day: Int) : Trigger()
+
+    /** No date: shown in the tax calendar / timeline as guidance only. */
+    data object Info : Trigger()
+}
+
+data class AppliesTo(
+    val permitTypes: Set<PermitType>? = null,
+    val nationalities: Set<Nationality>? = null,
+    val licenceCountries: Set<LicenceCountry>? = null,
+    val ageBrackets: Set<AgeBracket>? = null,
+    val usTaxpayer: Boolean? = null,
+    val beckham: Boolean? = null,
+    /** Every named anchor must be known, e.g. ["social_security"]. */
+    val requiresAnchors: Set<String> = emptySet(),
+)
+
+data class PartnerCta(val partnerIds: List<String>, val showFromDaysBefore: Int)
+
+data class SettledRule(
+    val id: String,
+    val country: String,
+    val category: Category,
+    val topics: List<String>,
+    val appliesTo: AppliesTo,
+    val trigger: Trigger,
+    val remindersDaysBefore: List<Int>,
+    val tier: Tier,
+    val title: String,
+    val explanation: String,
+    val checklist: List<String>,
+    val sourceUrl: String,
+    val secondaryUrl: String?,
+    val lastVerified: LocalDate,
+    val disputed: Boolean,
+    val variesByRegion: Boolean,
+    val partnerCta: PartnerCta?,
+    /** Optional in-app link, e.g. "passdgt" or "days_tracker". */
+    val action: String?,
+)
+
+data class TrackerConfig(
+    val taxThresholdDays: Int,
+    val warnDaysInCountry: Int,
+    val dnvAbsenceLimitDays: Int,
+    val warnAbsenceDays: Int,
+    val generalAbsenceLimitDays: Int,
+    val warnTotalAbsenceDays: Int,
+)
+
+data class SettledRules(
+    val version: Int,
+    val country: String,
+    val values: Map<String, String>,
+    val tracker: TrackerConfig,
+    val rules: List<SettledRule>,
+    val skus: Map<String, String>,
+)
+
+/** One computed timeline row. date is null for Info rules. */
+data class Deadline(
+    val rule: SettledRule,
+    val date: LocalDate?,
+    val daysUntil: Long?,
+    val reminderDates: List<LocalDate>,
+    val explanation: String,
+) {
+    val isPast: Boolean get() = daysUntil != null && daysUntil < 0
+    val deepLink: String get() = SettledEngine.deepLink(rule.id)
+}
