@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Settled mode (post move). English first; Spanish pass later (values-es/strings_settled.xml). -->
+<!-- Settled mode (post move). Spanish in values-es/strings_settled.xml (a unit test checks every name is there). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="settled_title">Settled in Spain</string>
     <string name="settled_channel_name">Residency and tax deadlines</string>
@@ -85,7 +85,7 @@
     <string name="settled_renewal_added">Added to your tasks</string>
     <string name="settled_renewal_need_expiry">Add your permit expiry date to build your renewal pack.</string>
     <string name="settled_renewal_help">Get help with your renewal</string>
-    <string name="settled_task_category">Phase 5: Residency Follow-up</string>
+    <string name="settled_task_category" translatable="false">Phase 5: Residency Follow-up</string>
 
     <!-- Days tracker -->
     <plurals name="settled_days_count">
