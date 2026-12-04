@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settled mode (post move). English first; Spanish pass later (values-es/strings_settled.xml). -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="settled_title">Settled in Spain</string>
+    <string name="settled_channel_name">Residency and tax deadlines</string>
+    <string name="settled_notif_today">Due today. Tap for details.</string>
+    <plurals name="settled_notif_in_days">
+        <item quantity="one">Due in %d day. Tap for details.</item>
+        <item quantity="other">Due in %d days. Tap for details.</item>
+    </plurals>
+
+    <!-- Move complete card (Tasks) -->
+    <string name="settled_move_card_title">Already living in Spain?</string>
+    <string name="settled_move_card_body">Switch to Settled mode: we track your permit renewal, padrón, licence and tax dates and remind you before each one.</string>
+    <string name="settled_move_card_cta">I\'ve moved</string>
+    <string name="settled_open_card_title">Settled in Spain</string>
+    <string name="settled_open_card_next">Next: %1$s, %2$s</string>
+    <string name="settled_open_card_cta">Open</string>
+
+    <!-- Profile form -->
+    <string name="settled_form_title">Your life in Spain</string>
+    <string name="settled_form_intro">We use these dates only to work out your deadlines. Optional dates can be added later.</string>
+    <string name="settled_permit_type">Permit type</string>
+    <string name="settled_permit_nlv">Non-lucrative</string>
+    <string name="settled_permit_dnv">Digital nomad</string>
+    <string name="settled_permit_student">Student</string>
+    <string name="settled_permit_other">Other</string>
+    <string name="settled_date_arrival">Arrival date in Spain</string>
+    <string name="settled_date_permit_issue">TIE / permit issue date (optional)</string>
+    <string name="settled_date_permit_expiry">TIE / permit expiry date (optional)</string>
+    <string name="settled_date_padron">Padrón registration date (optional)</string>
+    <string name="settled_date_social_security">Social Security registration date (optional)</string>
+    <string name="settled_date_not_set">Not set</string>
+    <string name="settled_nationality">Nationality</string>
+    <string name="settled_nat_us">US</string>
+    <string name="settled_nat_uk">UK</string>
+    <string name="settled_nat_other">Other</string>
+    <string name="settled_licence">Driving licence from</string>
+    <string name="settled_lic_eu">EU</string>
+    <string name="settled_lic_none">No licence</string>
+    <string name="settled_age">Age</string>
+    <string name="settled_age_under65">Under 65</string>
+    <string name="settled_age_65plus">65 or over</string>
+    <string name="settled_us_taxpayer">I file US taxes (US citizen or green card)</string>
+    <string name="settled_beckham">I\'m on the Beckham regime</string>
+    <string name="settled_save">Save and switch to Settled mode</string>
+    <string name="settled_save_edit">Save</string>
+    <string name="settled_need_arrival">Add your arrival date to continue.</string>
+    <string name="settled_edit">Edit details</string>
+    <string name="settled_turn_off">Leave Settled mode</string>
+
+    <!-- Timeline -->
+    <string name="settled_section_timeline">Your timeline</string>
+    <string name="settled_section_tax">Tax calendar</string>
+    <string name="settled_section_renewal">Renewal pack</string>
+    <string name="settled_section_days">Days in Spain</string>
+    <string name="settled_disclaimer">General information, not legal or tax advice. Rules change; check the source or a professional before you act.</string>
+    <string name="settled_badge_varies">Varies / check with a professional</string>
+    <string name="settled_last_checked">Last checked: %s</string>
+    <string name="settled_source">Official source</string>
+    <string name="settled_source_more">More info</string>
+    <string name="settled_today">Today</string>
+    <plurals name="settled_in_days">
+        <item quantity="one">in %d day</item>
+        <item quantity="other">in %d days</item>
+    </plurals>
+    <plurals name="settled_days_ago">
+        <item quantity="one">%d day ago</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
+    <string name="settled_past_hint">This date has passed. Update your dates if you already did this.</string>
+    <string name="settled_no_date">Ongoing</string>
+    <string name="settled_locked">Unlock with GoThere Settled</string>
+    <string name="settled_unlock_body">See your full timeline, renewal pack, tax calendar and days tracker. Reminders stay free.</string>
+    <string name="settled_unlock_cta">Unlock Settled</string>
+    <string name="settled_add_missing">Add your %s to see more deadlines.</string>
+    <string name="settled_open_passdgt">Practice the DGT test with PassDGT</string>
+    <string name="settled_open_tracker">Open days tracker</string>
+    <string name="settled_partner_cta">Get help with this</string>
+    <string name="settled_partner_disclosure">Partner link: GoThere may earn a commission at no extra cost to you.</string>
+
+    <!-- Renewal pack -->
+    <string name="settled_renewal_intro">What you need for your renewal. Add it to your task list to tick things off.</string>
+    <string name="settled_renewal_add_tasks">Add to my tasks</string>
+    <string name="settled_renewal_added">Added to your tasks</string>
+    <string name="settled_renewal_need_expiry">Add your permit expiry date to build your renewal pack.</string>
+    <string name="settled_renewal_help">Get help with your renewal</string>
+    <string name="settled_task_category">Phase 5: Residency Follow-up</string>
+
+    <!-- Days tracker -->
+    <string name="settled_days_count">%1$d days in Spain in %2$d</string>
+    <string name="settled_days_threshold">Tax residency starts above %d days.</string>
+    <string name="settled_days_abroad">%d days abroad this year</string>
+    <string name="settled_days_longest">Longest absence: %d days</string>
+    <string name="settled_days_current">Away now: %d days</string>
+    <string name="settled_warn_tax">You\'re close to the tax residency threshold. Check your tax position.</string>
+    <string name="settled_warn_dnv">An absence is close to 90 days. Digital nomad guidance limits long absences; check before you travel more.</string>
+    <string name="settled_warn_total">You\'ve spent a lot of this year abroad. Non-lucrative renewals need more than 183 days a year in Spain.</string>
+    <string name="settled_days_rule">The days you leave and come back count as days in Spain.</string>
+    <string name="settled_add_trip">Add a trip</string>
+    <string name="settled_trip_left">Left Spain</string>
+    <string name="settled_trip_back">Back in Spain (leave empty if still away)</string>
+    <string name="settled_trip_still_away">Still away</string>
+    <string name="settled_trip_delete">Delete trip</string>
+    <string name="settled_trip_overlap">This trip overlaps another one.</string>
+    <string name="settled_trip_order">The return date is before the leave date.</string>
+    <string name="settled_backup">Back up trips to my account</string>
+    <string name="settled_backup_hint">Off: trips stay on this phone only.</string>
+
+    <!-- Localista -->
+    <string name="settled_localista_title">Get Spain news in plain English</string>
+    <string name="settled_localista_body">Localista explains new rules, trámites and local news for your city.</string>
+    <string name="settled_localista_cta">Get Localista</string>
+
+    <string name="cancel_settled">Cancel</string>
+    <string name="ok_settled">OK</string>
+</resources>

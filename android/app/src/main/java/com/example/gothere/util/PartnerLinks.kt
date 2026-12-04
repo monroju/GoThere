@@ -104,6 +104,20 @@ object PartnerLinks {
         return out
     }
 
+    /**
+     * Tracking link for a partner id from the feed (Settled mode CTAs), or null when that
+     * partner is not live in the app feed (e.g. web_only partners). Null means: hide the CTA.
+     */
+    fun urlForId(context: Context, partnerId: String, countryId: String): String? {
+        load(context)
+        return urlForId(map, partnerId, countryId)
+    }
+
+    fun urlForId(map: Map<String, String>, partnerId: String, countryId: String): String? {
+        val id = aliases[partnerId] ?: partnerId
+        return map["$id@$countryId"] ?: map[id]
+    }
+
     fun resolve(map: Map<String, String>, url: String, countryId: String): String {
         val id = partnerFor(url) ?: return url
         return map["$id@$countryId"] ?: map[id] ?: url

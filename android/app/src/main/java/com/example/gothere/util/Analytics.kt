@@ -56,6 +56,14 @@ object Analytics {
     const val PLANB_SCORE_VIEWED = "planb_score_viewed"
     const val PLANB_PAYWALL_SHOWN = "planb_paywall_shown"
 
+    // Settled mode (post move). Same names as iOS. Never log dates or profile values.
+    const val SETTLED_MODE_ENTERED = "settled_mode_entered"         // permit_type, source
+    const val DEADLINE_REMINDER_OPENED = "deadline_reminder_opened" // rule_id, days_before
+    const val RENEWAL_PACK_OPENED = "renewal_pack_opened"           // permit_type, locked
+    const val PARTNER_CTA_CLICKED = "partner_cta_clicked"           // partner, rule_id, placement, is_partner
+    const val DAYS_TRACKER_TRIP_ADDED = "days_tracker_trip_added"   // open_trip
+    const val LOCALISTA_CARD_CLICKED = "localista_card_clicked"     // placement
+
     private const val PREFS = "analytics_prefs"
     private const val KEY_FIRST_OPEN = "first_open_at"
     private const val KEY_ACTIVATED = "activated_v1"

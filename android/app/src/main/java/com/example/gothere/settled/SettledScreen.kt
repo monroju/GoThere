@@ -1,0 +1,529 @@
+package com.example.gothere.settled
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.gothere.R
+import com.example.gothere.billing.PurchaseManager
+import com.example.gothere.model.Link
+import com.example.gothere.model.Task
+import com.example.gothere.repository.TaskRepository
+import com.example.gothere.util.Analytics
+import com.example.gothere.util.CrossPromo
+import com.example.gothere.util.PartnerLinks
+import com.example.gothere.util.PromoApp
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+private val dateFmt: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+private const val COUNTRY_ID = "spain"
+
+/**
+ * Settled mode home. No profile yet: the move complete form. Otherwise the timeline,
+ * renewal pack, tax calendar, days tracker and Localista card. [highlightRule] comes
+ * from a reminder / Localista deep link (gothere://settled/rule/<id>).
+ */
+@Composable
+fun SettledScreen(
+    highlightRule: String?,
+    onOpenPaywall: () -> Unit,
+) {
+    val context = LocalContext.current
+    var profile by remember { mutableStateOf(SettledStore.profile(context)) }
+    var editing by remember { mutableStateOf(false) }
+    val rules = remember { SettledStore.rules(context) }
+    val pm = remember { PurchaseManager.getInstance(context) }
+    val owned by pm.ownedSKUs.collectAsState()
+    val sub by pm.subscriptionStatus.collectAsState()
+    val paid = remember(owned, sub) { pm.hasSettledAccess() }
+
+    LaunchedEffect(Unit) { PartnerLinks.refresh(context) }
+
+    val p = profile
+    if (p == null || editing) {
+        SettledProfileForm(initial = p, onSaved = { saved ->
+            val first = profile == null
+            SettledStore.saveProfile(context, saved)
+            if (first) Analytics.log(Analytics.SETTLED_MODE_ENTERED, mapOf("permit_type" to saved.permitType.name, "source" to "form"))
+            profile = saved
+            editing = false
+        }, onCancel = if (p != null) ({ editing = false }) else null)
+        return
+    }
+
+    val today = remember { LocalDate.now() }
+    val timeline = remember(p) { SettledEngine.timeline(p, rules, today) }
+    val main = timeline.filter { it.rule.category != Category.TAX_ES && it.rule.category != Category.TAX_US }
+    val tax = timeline.filter { it.rule.category == Category.TAX_ES || it.rule.category == Category.TAX_US }
+    val listState = rememberLazyListState()
+    LaunchedEffect(highlightRule, timeline) {
+        // Item order: header, timeline header, main..., hint, renewal, tax header, tax...
+        val i = main.indexOfFirst { it.rule.id == highlightRule }
+        val j = tax.indexOfFirst { it.rule.id == highlightRule }
+        val idx = when { highlightRule == null -> -1; i >= 0 -> 2 + i; j >= 0 -> 2 + main.size + 3 + j; else -> -1 }
+        if (idx >= 0) listState.animateScrollToItem(idx)
+    }
+
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        item {
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.settled_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.settled_disclaimer), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row { TextButton(onClick = { editing = true }) { Text(stringResource(R.string.settled_edit)) } }
+            if (!paid) UnlockCard(onOpenPaywall)
+        }
+        item { SectionHeader(R.string.settled_section_timeline) }
+        items(main, key = { it.rule.id }) { d -> DeadlineCard(d, paid, d.rule.id == highlightRule, onOpenPaywall) }
+        item { MissingDatesHint(p) }
+        item { SectionHeader(R.string.settled_section_renewal); RenewalPack(p, timeline, paid, onOpenPaywall) }
+        item { SectionHeader(R.string.settled_section_tax) }
+        items(tax, key = { it.rule.id }) { d -> DeadlineCard(d, paid, d.rule.id == highlightRule, onOpenPaywall) }
+        item { SectionHeader(R.string.settled_section_days); DaysTrackerSection(p, rules.tracker, paid, onOpenPaywall) }
+        item { LocalistaCard(); Spacer(Modifier.height(16.dp)) }
+        item {
+            TextButton(onClick = { SettledStore.clear(context); profile = null }) {
+                Text(stringResource(R.string.settled_turn_off), color = MaterialTheme.colorScheme.error)
+            }
+            Spacer(Modifier.height(32.dp))
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(res: Int) {
+    Text(stringResource(res), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
+}
+
+@Composable
+private fun UnlockCard(onOpenPaywall: () -> Unit) {
+    Card(Modifier.fillMaxWidth().padding(vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+        Column(Modifier.padding(16.dp)) {
+            Text(stringResource(R.string.settled_unlock_body), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = { Analytics.paywallSource = "settled"; onOpenPaywall() }) { Text(stringResource(R.string.settled_unlock_cta)) }
+        }
+    }
+}
+
+@Composable
+private fun whenText(d: Deadline): String {
+    val days = d.daysUntil ?: return stringResource(R.string.settled_no_date)
+    val date = d.date!!.format(dateFmt)
+    return when {
+        days == 0L -> "$date · " + stringResource(R.string.settled_today)
+        days > 0 -> "$date · " + pluralStringResource(R.plurals.settled_in_days, days.toInt().coerceAtMost(99999), days.toInt())
+        else -> "$date · " + pluralStringResource(R.plurals.settled_days_ago, (-days).toInt().coerceAtMost(99999), (-days).toInt())
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DeadlineCard(d: Deadline, paid: Boolean, highlighted: Boolean, onOpenPaywall: () -> Unit) {
+    val context = LocalContext.current
+    val locked = d.rule.tier == Tier.PAID && !paid
+    var expanded by remember { mutableStateOf(highlighted) }
+    Card(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable {
+            if (locked) { Analytics.paywallSource = "settled_${d.rule.id}"; onOpenPaywall() } else expanded = !expanded
+        },
+        colors = if (highlighted) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors(),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(d.rule.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                if (locked) Icon(Icons.Filled.Lock, contentDescription = stringResource(R.string.settled_locked), modifier = Modifier.size(18.dp))
+            }
+            if (locked) {
+                Text(stringResource(R.string.settled_locked), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                return@Column
+            }
+            Text(whenText(d), style = MaterialTheme.typography.bodyMedium,
+                color = if (d.isPast) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            if (d.rule.disputed || d.rule.variesByRegion) {
+                FlowRow(Modifier.padding(top = 4.dp)) {
+                    AssistChip(onClick = {}, label = { Text(stringResource(R.string.settled_badge_varies)) },
+                        leadingIcon = { Icon(Icons.Outlined.Info, null, Modifier.size(16.dp)) })
+                }
+            }
+            if (expanded) {
+                Spacer(Modifier.height(6.dp))
+                if (d.isPast) Text(stringResource(R.string.settled_past_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                Text(d.explanation, style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(6.dp))
+                Text(stringResource(R.string.settled_last_checked, d.rule.lastVerified.format(dateFmt)), style = MaterialTheme.typography.labelSmall)
+                Row {
+                    TextButton(onClick = { openUrl(context, d.rule.sourceUrl) }) { Text(stringResource(R.string.settled_source)) }
+                    d.rule.secondaryUrl?.let { u -> TextButton(onClick = { openUrl(context, u) }) { Text(stringResource(R.string.settled_source_more)) } }
+                }
+                when (d.rule.action) {
+                    "passdgt" -> OutlinedButton(onClick = { CrossPromo.open(context, PromoApp.PASSDGT, "settled", COUNTRY_ID) }) {
+                        Text(stringResource(R.string.settled_open_passdgt))
+                    }
+                }
+                PartnerCtaRow(d, R.string.settled_partner_cta, "timeline")
+                Text(stringResource(R.string.settled_disclaimer), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** Shows the first live partner for this rule once inside its CTA window. Hidden when none is live in the app feed. */
+@Composable
+private fun PartnerCtaRow(d: Deadline, label: Int, placement: String) {
+    val context = LocalContext.current
+    val cta = d.rule.partnerCta ?: return
+    val inWindow = d.daysUntil == null || d.daysUntil <= cta.showFromDaysBefore || cta.showFromDaysBefore == 0
+    if (!inWindow) return
+    val hit = cta.partnerIds.firstNotNullOfOrNull { id -> PartnerLinks.urlForId(context, id, COUNTRY_ID)?.let { id to it } } ?: return
+    Column(Modifier.padding(top = 6.dp)) {
+        Button(onClick = {
+            Analytics.log(Analytics.PARTNER_CTA_CLICKED, mapOf("partner" to hit.first, "rule_id" to d.rule.id, "placement" to placement, "is_partner" to true))
+            openUrl(context, hit.second)
+        }) { Text(stringResource(label)) }
+        Text(stringResource(R.string.settled_partner_disclosure), style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun MissingDatesHint(p: SettledProfile) {
+    val missing = buildList {
+        if (p.permitExpiry == null) add(stringResource(R.string.settled_date_permit_expiry))
+        if (p.padron == null) add(stringResource(R.string.settled_date_padron))
+    }
+    missing.firstOrNull()?.let {
+        Text(stringResource(R.string.settled_add_missing, it.substringBefore(" (").lowercase()),
+            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 6.dp))
+    }
+}
+
+@Composable
+private fun RenewalPack(p: SettledProfile, timeline: List<Deadline>, paid: Boolean, onOpenPaywall: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val renewal = timeline.firstOrNull { it.rule.id.startsWith("es_permit_renewal_") }
+    LaunchedEffect(paid, renewal?.rule?.id) {
+        if (renewal != null) Analytics.log(Analytics.RENEWAL_PACK_OPENED, mapOf("permit_type" to p.permitType.name, "locked" to !paid))
+    }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp)) {
+            if (renewal == null) { Text(stringResource(R.string.settled_renewal_need_expiry)); return@Column }
+            if (!paid) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { Analytics.paywallSource = "settled_renewal_pack"; onOpenPaywall() }) {
+                    Icon(Icons.Filled.Lock, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
+                    Text(stringResource(R.string.settled_locked), color = MaterialTheme.colorScheme.primary)
+                }
+                return@Column
+            }
+            Text(stringResource(R.string.settled_renewal_intro), style = MaterialTheme.typography.bodySmall)
+            renewal.rule.checklist.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp)) }
+            var added by remember { mutableStateOf(false) }
+            val category = stringResource(R.string.settled_task_category)
+            OutlinedButton(enabled = !added, modifier = Modifier.padding(top = 8.dp), onClick = {
+                val due = renewal.date!!.minusMonths(2).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+                val tasks = renewal.rule.checklist.map {
+                    Task(title = it, category = category, dueAt = due, countryId = COUNTRY_ID,
+                        links = listOf(Link(label = "Source", url = renewal.rule.sourceUrl)))
+                }
+                scope.launch { if (TaskRepository().insertTasks(tasks).isSuccess) added = true }
+            }) { Text(stringResource(if (added) R.string.settled_renewal_added else R.string.settled_renewal_add_tasks)) }
+            PartnerCtaRow(renewal, R.string.settled_renewal_help, "renewal_pack")
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DaysTrackerSection(p: SettledProfile, config: TrackerConfig, paid: Boolean, onOpenPaywall: () -> Unit) {
+    val context = LocalContext.current
+    if (!paid) {
+        Card(Modifier.fillMaxWidth().clickable { Analytics.paywallSource = "settled_days_tracker"; onOpenPaywall() }) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Lock, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
+                Text(stringResource(R.string.settled_locked), color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        return
+    }
+    var trips by remember { mutableStateOf(SettledStore.trips(context)) }
+    var backup by remember { mutableStateOf(SettledStore.isBackupOn(context)) }
+    var adding by remember { mutableStateOf(false) }
+    val today = LocalDate.now()
+    val s = DaysTracker.summary(trips, p.arrival, today.year, today, config, p.permitType)
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp)) {
+            Text(stringResource(R.string.settled_days_count, s.daysInCountry, s.year), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settled_days_threshold, config.taxThresholdDays), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.settled_days_abroad, s.daysAbroad))
+            Text(stringResource(R.string.settled_days_longest, s.longestAbsence))
+            s.currentAbsence?.let { Text(stringResource(R.string.settled_days_current, it)) }
+            s.warnings.forEach { w ->
+                val res = when (w) {
+                    TrackerWarning.NEAR_TAX_THRESHOLD -> R.string.settled_warn_tax
+                    TrackerWarning.LONG_ABSENCE_DNV -> R.string.settled_warn_dnv
+                    TrackerWarning.TOTAL_ABSENCE_HIGH -> R.string.settled_warn_total
+                }
+                Text(stringResource(res), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+            }
+            Text(stringResource(R.string.settled_days_rule), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            trips.forEach { t ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${t.left.format(dateFmt)} → ${t.returned?.format(dateFmt) ?: stringResource(R.string.settled_trip_still_away)}", modifier = Modifier.weight(1f))
+                    IconButton(onClick = { trips = trips.filter { it.id != t.id }; SettledStore.saveTrips(context, trips) }) {
+                        Icon(Icons.Outlined.Delete, stringResource(R.string.settled_trip_delete))
+                    }
+                }
+            }
+            OutlinedButton(onClick = { adding = true }) { Text(stringResource(R.string.settled_add_trip)) }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.settled_backup))
+                    Text(stringResource(R.string.settled_backup_hint), style = MaterialTheme.typography.labelSmall)
+                }
+                Switch(checked = backup, onCheckedChange = { backup = it; SettledStore.setBackup(context, it) })
+            }
+        }
+    }
+    if (adding) TripDialog(trips, onDismiss = { adding = false }) { t ->
+        trips = (trips + t).sortedByDescending { it.left }
+        SettledStore.saveTrips(context, trips)
+        Analytics.log(Analytics.DAYS_TRACKER_TRIP_ADDED, mapOf("open_trip" to (t.returned == null)))
+        adding = false
+    }
+}
+
+@Composable
+private fun TripDialog(existing: List<Trip>, onDismiss: () -> Unit, onSave: (Trip) -> Unit) {
+    var left by remember { mutableStateOf<LocalDate?>(null) }
+    var back by remember { mutableStateOf<LocalDate?>(null) }
+    var error by remember { mutableStateOf<Int?>(null) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settled_add_trip)) },
+        text = {
+            Column {
+                DateField(R.string.settled_trip_left, left) { left = it }
+                DateField(R.string.settled_trip_back, back) { back = it }
+                error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = left != null, onClick = {
+                val t = Trip(SettledStore.newTripId(), left!!, back)
+                when (DaysTracker.validate(t, existing)) {
+                    "overlap" -> error = R.string.settled_trip_overlap
+                    "return_before_leave" -> error = R.string.settled_trip_order
+                    else -> onSave(t)
+                }
+            }) { Text(stringResource(R.string.ok_settled)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_settled)) } },
+    )
+}
+
+@Composable
+fun LocalistaCard(placement: String = "settled") {
+    val context = LocalContext.current
+    Card(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+        Column(Modifier.padding(14.dp)) {
+            Text(stringResource(R.string.settled_localista_title), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.settled_localista_body), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(modifier = Modifier.padding(top = 6.dp), onClick = {
+                Analytics.log(Analytics.LOCALISTA_CARD_CLICKED, mapOf("placement" to placement))
+                CrossPromo.open(context, PromoApp.LOCALISTA, placement, COUNTRY_ID)
+            }) { Text(stringResource(R.string.settled_localista_cta)) }
+        }
+    }
+}
+
+// Profile form
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SettledProfileForm(initial: SettledProfile?, onSaved: (SettledProfile) -> Unit, onCancel: (() -> Unit)?) {
+    var permit by remember { mutableStateOf(initial?.permitType ?: PermitType.NLV) }
+    var arrival by remember { mutableStateOf(initial?.arrival) }
+    var issue by remember { mutableStateOf(initial?.permitIssue) }
+    var expiry by remember { mutableStateOf(initial?.permitExpiry) }
+    var padron by remember { mutableStateOf(initial?.padron) }
+    var ss by remember { mutableStateOf(initial?.socialSecurity) }
+    var nat by remember { mutableStateOf(initial?.nationality ?: Nationality.US) }
+    var lic by remember { mutableStateOf(initial?.licenceCountry ?: LicenceCountry.US) }
+    var age by remember { mutableStateOf(initial?.ageBracket ?: AgeBracket.UNDER_65) }
+    var usTax by remember { mutableStateOf(initial?.usTaxpayer ?: true) }
+    var beckham by remember { mutableStateOf(initial?.beckham ?: false) }
+    var showError by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.settled_form_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.settled_form_intro), style = MaterialTheme.typography.bodySmall)
+
+        Label(R.string.settled_permit_type)
+        Chips(listOf(PermitType.NLV to R.string.settled_permit_nlv, PermitType.DNV to R.string.settled_permit_dnv,
+            PermitType.STUDENT to R.string.settled_permit_student, PermitType.OTHER to R.string.settled_permit_other), permit) { permit = it }
+
+        DateField(R.string.settled_date_arrival, arrival) { arrival = it }
+        DateField(R.string.settled_date_permit_issue, issue) { issue = it }
+        DateField(R.string.settled_date_permit_expiry, expiry) { expiry = it }
+        DateField(R.string.settled_date_padron, padron) { padron = it }
+        DateField(R.string.settled_date_social_security, ss) { ss = it }
+
+        Label(R.string.settled_nationality)
+        Chips(listOf(Nationality.US to R.string.settled_nat_us, Nationality.UK to R.string.settled_nat_uk, Nationality.OTHER to R.string.settled_nat_other), nat) {
+            nat = it; if (it == Nationality.US) usTax = true
+        }
+        Label(R.string.settled_licence)
+        Chips(listOf(LicenceCountry.US to R.string.settled_nat_us, LicenceCountry.UK to R.string.settled_nat_uk, LicenceCountry.EU to R.string.settled_lic_eu,
+            LicenceCountry.OTHER to R.string.settled_nat_other, LicenceCountry.NONE to R.string.settled_lic_none), lic) { lic = it }
+        Label(R.string.settled_age)
+        Chips(listOf(AgeBracket.UNDER_65 to R.string.settled_age_under65, AgeBracket.AGE_65_PLUS to R.string.settled_age_65plus), age) { age = it }
+
+        SwitchRow(R.string.settled_us_taxpayer, usTax) { usTax = it }
+        if (permit == PermitType.DNV) SwitchRow(R.string.settled_beckham, beckham) { beckham = it }
+
+        if (showError) Text(stringResource(R.string.settled_need_arrival), color = MaterialTheme.colorScheme.error)
+        Button(modifier = Modifier.fillMaxWidth(), onClick = {
+            val a = arrival
+            if (a == null) { showError = true; return@Button }
+            onSaved(SettledProfile(permitType = permit, permitIssue = issue, permitExpiry = expiry, arrival = a, padron = padron,
+                socialSecurity = ss, nationality = nat, licenceCountry = lic, ageBracket = age, usTaxpayer = usTax,
+                beckham = beckham && permit == PermitType.DNV))
+        }) { Text(stringResource(if (initial == null) R.string.settled_save else R.string.settled_save_edit)) }
+        onCancel?.let { TextButton(onClick = it) { Text(stringResource(R.string.cancel_settled)) } }
+        Text(stringResource(R.string.settled_disclaimer), style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun Label(res: Int) = Text(stringResource(res), style = MaterialTheme.typography.labelLarge)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> Chips(options: List<Pair<T, Int>>, selected: T, onSelect: (T) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (v, res) -> FilterChip(selected = v == selected, onClick = { onSelect(v) }, label = { Text(stringResource(res)) }) }
+    }
+}
+
+@Composable
+private fun SwitchRow(res: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(res), modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DateField(label: Int, value: LocalDate?, onPick: (LocalDate?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 4.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(label), style = MaterialTheme.typography.bodyMedium)
+            Text(value?.format(dateFmt) ?: stringResource(R.string.settled_date_not_set), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary)
+        }
+        if (value != null) TextButton(onClick = { onPick(null) }) { Text("✕") }
+    }
+    if (open) {
+        val state = rememberDatePickerState(initialSelectedDateMillis = value?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli())
+        DatePickerDialog(
+            onDismissRequest = { open = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
+                    open = false
+                }) { Text(stringResource(R.string.ok_settled)) }
+            },
+            dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel_settled)) } },
+        ) { DatePicker(state = state) }
+    }
+}
+
+/** Entry card on the Tasks screen (flag on, Spain only). */
+@Composable
+fun SettledEntryCard(onOpen: () -> Unit) {
+    val context = LocalContext.current
+    val profile = remember { SettledStore.profile(context) }
+    Card(Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+        Column(Modifier.padding(14.dp)) {
+            if (profile == null) {
+                Text(stringResource(R.string.settled_move_card_title), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.settled_move_card_body), style = MaterialTheme.typography.bodySmall)
+                Button(onClick = onOpen, modifier = Modifier.padding(top = 6.dp)) { Text(stringResource(R.string.settled_move_card_cta)) }
+            } else {
+                val next = remember(profile) {
+                    SettledEngine.nextDeadlines(SettledEngine.timeline(profile, SettledStore.rules(context), LocalDate.now())
+                        .filter { it.rule.tier == Tier.FREE }, 1).firstOrNull()
+                }
+                Text(stringResource(R.string.settled_open_card_title), style = MaterialTheme.typography.titleSmall)
+                next?.let {
+                    Text(stringResource(R.string.settled_open_card_next, it.rule.title, it.date!!.format(dateFmt)), style = MaterialTheme.typography.bodySmall)
+                }
+                Button(onClick = onOpen, modifier = Modifier.padding(top = 6.dp)) { Text(stringResource(R.string.settled_open_card_cta)) }
+            }
+        }
+    }
+}
+
+private fun openUrl(context: android.content.Context, url: String) {
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
