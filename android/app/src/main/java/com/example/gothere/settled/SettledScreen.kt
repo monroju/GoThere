@@ -248,7 +248,7 @@ private fun MissingDatesHint(p: SettledProfile) {
         if (p.padron == null) add(stringResource(R.string.settled_date_padron))
     }
     missing.firstOrNull()?.let {
-        Text(stringResource(R.string.settled_add_missing, it.substringBefore(" (").lowercase()),
+        Text(stringResource(R.string.settled_add_missing, it.substringBefore(" (").replaceFirstChar { c -> c.lowercase() }),
             style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 6.dp))
     }
 }

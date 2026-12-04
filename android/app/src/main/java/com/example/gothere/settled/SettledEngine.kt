@@ -112,9 +112,15 @@ object SettledEngine {
 
     // Parsing (org.json, same as Plan B). Throws on a malformed file so tests catch it.
 
-    fun parse(json: String): SettledRules {
+    /**
+     * [lang] is the app language ("es" for Spanish). With "es", each rule's optional "es" block
+     * (title, explanation, checklist) and "values_es" replace the English text; facts stay the same.
+     */
+    fun parse(json: String, lang: String = "en"): SettledRules {
         val o = JSONObject(json)
-        val values = o.optJSONObject("values")?.let { v -> v.keys().asSequence().associateWith { v.get(it).toString() } } ?: emptyMap()
+        val es = lang == "es"
+        fun obj(v: JSONObject?) = v?.let { v.keys().asSequence().associateWith { k -> v.get(k).toString() } } ?: emptyMap()
+        val values = obj(o.optJSONObject("values")) + (if (es) obj(o.optJSONObject("values_es")) else emptyMap())
         val t = o.getJSONObject("tracker")
         val tracker = TrackerConfig(
             taxThresholdDays = t.getInt("tax_threshold_days"),
@@ -126,11 +132,12 @@ object SettledEngine {
         )
         val skus = o.optJSONObject("skus")?.let { s -> s.keys().asSequence().associateWith { s.getString(it) } } ?: emptyMap()
         val arr = o.getJSONArray("rules")
-        val rules = (0 until arr.length()).map { parseRule(arr.getJSONObject(it), o.getString("country")) }
+        val rules = (0 until arr.length()).map { parseRule(arr.getJSONObject(it), o.getString("country"), es) }
         return SettledRules(o.getInt("version"), o.getString("country"), values, tracker, rules, skus)
     }
 
-    private fun parseRule(r: JSONObject, defaultCountry: String): SettledRule {
+    private fun parseRule(r: JSONObject, defaultCountry: String, es: Boolean = false): SettledRule {
+        val t = if (es) r.optJSONObject("es") else null
         val tr = r.getJSONObject("trigger")
         val trigger = when (val type = tr.getString("type")) {
             "anchor" -> Trigger.Anchor(
@@ -164,9 +171,9 @@ object SettledEngine {
             trigger = trigger,
             remindersDaysBefore = r.optJSONArray("reminders_days_before")?.let { arr -> (0 until arr.length()).map { arr.getInt(it) } } ?: emptyList(),
             tier = Tier.valueOf(r.getString("tier")),
-            title = r.getString("title"),
-            explanation = r.getString("explanation"),
-            checklist = r.optJSONArray("checklist")?.strings() ?: emptyList(),
+            title = t?.optString("title")?.ifBlank { null } ?: r.getString("title"),
+            explanation = t?.optString("explanation")?.ifBlank { null } ?: r.getString("explanation"),
+            checklist = (t?.optJSONArray("checklist") ?: r.optJSONArray("checklist"))?.strings() ?: emptyList(),
             sourceUrl = r.getString("source_url"),
             secondaryUrl = r.optString("secondary_url").ifBlank { null },
             lastVerified = LocalDate.parse(r.getString("last_verified")),

@@ -14,6 +14,10 @@ Post move mode behind the PostHog feature flag `settled_mode` (off by default). 
 
 After editing rules or vectors: `scripts/sync_settled.sh <path to ReloApp checkout>`.
 
+## Spanish
+
+The app language picks the text (no in-app switch). Rules: each rule has an `es` block (title, explanation, checklist of the same length, same `{placeholders}`) and `values_es` overrides text values such as `renta_campaign`; dates, tiers and sources come from the English fields. When you add or change a rule, update its `es` block too: `SettledSpanishTest` (Android) and `testSpanishRulesSwapTextButKeepFacts` (iOS) fail otherwise. UI: Android `res/values-es/strings_settled.xml` (test checks every name is there; `settled_task_category` stays English because tasks group by it), iOS `Localizable.xcstrings`. "Settled" and "All Access" stay as product names.
+
 ## Free vs paid
 
 Free: all deadline reminders (local push), permit renewal / padrón / licence countdowns (rules with `tier: FREE`), the Localista card.

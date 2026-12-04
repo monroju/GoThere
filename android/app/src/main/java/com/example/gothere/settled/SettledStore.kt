@@ -50,12 +50,16 @@ object SettledStore {
     private const val KEY_TRIPS = "trips_v1"
     private const val KEY_BACKUP = "trips_backup_on"
 
-    @Volatile private var cachedRules: SettledRules? = null
+    @Volatile private var cachedRules: Pair<String, SettledRules>? = null
 
-    fun rules(context: Context): SettledRules =
-        cachedRules ?: SettledEngine.parse(
-            context.assets.open("settled/es_rules.json").bufferedReader().use { it.readText() }
-        ).also { cachedRules = it }
+    /** Rules in the app language (Spanish text when the app runs in Spanish). Re-read if the language changes. */
+    fun rules(context: Context): SettledRules {
+        val lang = if (context.resources.configuration.locales[0].language == "es") "es" else "en"
+        cachedRules?.let { (l, r) -> if (l == lang) return r }
+        return SettledEngine.parse(
+            context.assets.open("settled/es_rules.json").bufferedReader().use { it.readText() }, lang
+        ).also { cachedRules = lang to it }
+    }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 

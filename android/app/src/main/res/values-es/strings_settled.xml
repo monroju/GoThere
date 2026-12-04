@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settled mode (post move), Spanish. Keep in step with values/strings_settled.xml (unit test checks the names match). -->
+<resources>
+    <string name="settled_title">Ya vives en España</string>
+    <string name="settled_channel_name">Plazos de residencia e impuestos</string>
+    <string name="settled_notif_today">Vence hoy. Toca para ver los detalles.</string>
+    <plurals name="settled_notif_in_days">
+        <item quantity="one">Vence en %d día. Toca para ver los detalles.</item>
+        <item quantity="many">Vence en %d días. Toca para ver los detalles.</item>
+        <item quantity="other">Vence en %d días. Toca para ver los detalles.</item>
+    </plurals>
+
+    <!-- Move complete card (Tasks) -->
+    <string name="settled_move_card_title">¿Ya vives en España?</string>
+    <string name="settled_move_card_body">Activa el modo Settled: seguimos la renovación de tu permiso, el padrón, el permiso de conducir y tus fechas de impuestos, y te avisamos antes de cada una.</string>
+    <string name="settled_move_card_cta">Ya me mudé</string>
+    <string name="settled_open_card_title">Ya vives en España</string>
+    <string name="settled_open_card_next">Próximo: %1$s, %2$s</string>
+    <string name="settled_open_card_cta">Abrir</string>
+
+    <!-- Profile form -->
+    <string name="settled_form_title">Tu vida en España</string>
+    <string name="settled_form_intro">Solo usamos estas fechas para calcular tus plazos. Las fechas opcionales puedes añadirlas más tarde.</string>
+    <string name="settled_permit_type">Tipo de permiso</string>
+    <string name="settled_permit_nlv">No lucrativa</string>
+    <string name="settled_permit_dnv">Nómada digital</string>
+    <string name="settled_permit_student">Estudiante</string>
+    <string name="settled_permit_other">Otro</string>
+    <string name="settled_date_arrival">Fecha de llegada a España</string>
+    <string name="settled_date_permit_issue">Fecha de expedición del TIE / permiso (opcional)</string>
+    <string name="settled_date_permit_expiry">Fecha de caducidad del TIE / permiso (opcional)</string>
+    <string name="settled_date_padron">Fecha de empadronamiento (opcional)</string>
+    <string name="settled_date_social_security">Fecha de alta en la Seguridad Social (opcional)</string>
+    <string name="settled_date_not_set">Sin fecha</string>
+    <string name="settled_nationality">Nacionalidad</string>
+    <string name="settled_nat_us">EE. UU.</string>
+    <string name="settled_nat_uk">Reino Unido</string>
+    <string name="settled_nat_other">Otra</string>
+    <string name="settled_licence">Permiso de conducir de</string>
+    <string name="settled_lic_eu">UE</string>
+    <string name="settled_lic_none">Sin permiso</string>
+    <string name="settled_age">Edad</string>
+    <string name="settled_age_under65">Menos de 65</string>
+    <string name="settled_age_65plus">65 o más</string>
+    <string name="settled_us_taxpayer">Declaro impuestos en EE. UU. (ciudadano o green card)</string>
+    <string name="settled_beckham">Estoy acogido a la Ley Beckham</string>
+    <string name="settled_save">Guardar y pasar al modo Settled</string>
+    <string name="settled_save_edit">Guardar</string>
+    <string name="settled_need_arrival">Añade tu fecha de llegada para continuar.</string>
+    <string name="settled_edit">Editar datos</string>
+    <string name="settled_turn_off">Salir del modo Settled</string>
+
+    <!-- Timeline -->
+    <string name="settled_section_timeline">Tu calendario</string>
+    <string name="settled_section_tax">Calendario fiscal</string>
+    <string name="settled_section_renewal">Pack de renovación</string>
+    <string name="settled_section_days">Días en España</string>
+    <string name="settled_disclaimer">Información general, no asesoramiento legal ni fiscal. Las normas cambian; revisa la fuente o consulta a un profesional antes de actuar.</string>
+    <string name="settled_badge_varies">Varía / consulta a un profesional</string>
+    <string name="settled_last_checked">Última revisión: %s</string>
+    <string name="settled_source">Fuente oficial</string>
+    <string name="settled_source_more">Más información</string>
+    <string name="settled_today">Hoy</string>
+    <plurals name="settled_in_days">
+        <item quantity="one">en %d día</item>
+        <item quantity="many">en %d días</item>
+        <item quantity="other">en %d días</item>
+    </plurals>
+    <plurals name="settled_days_ago">
+        <item quantity="one">hace %d día</item>
+        <item quantity="many">hace %d días</item>
+        <item quantity="other">hace %d días</item>
+    </plurals>
+    <string name="settled_past_hint">Esta fecha ya pasó. Actualiza tus fechas si ya hiciste este trámite.</string>
+    <string name="settled_no_date">Continuo</string>
+    <string name="settled_locked">Desbloquéalo con GoThere Settled</string>
+    <string name="settled_unlock_body">Ve tu calendario completo, el pack de renovación, el calendario fiscal y el contador de días. Los avisos siguen siendo gratis.</string>
+    <string name="settled_unlock_cta">Desbloquear</string>
+    <string name="settled_add_missing">Añade tu %s para ver más plazos.</string>
+    <string name="settled_open_passdgt">Practica el examen de la DGT con PassDGT</string>
+    <string name="settled_open_tracker">Abrir el contador de días</string>
+    <string name="settled_partner_cta">Pide ayuda con esto</string>
+    <string name="settled_partner_disclosure">Enlace de un socio: GoThere puede recibir una comisión sin coste extra para ti.</string>
+
+    <!-- Renewal pack -->
+    <string name="settled_renewal_intro">Lo que necesitas para tu renovación. Añádelo a tu lista de tareas para irlo marcando.</string>
+    <string name="settled_renewal_add_tasks">Añadir a mis tareas</string>
+    <string name="settled_renewal_added">Añadido a tus tareas</string>
+    <string name="settled_renewal_need_expiry">Añade la fecha de caducidad de tu permiso para preparar tu pack de renovación.</string>
+    <string name="settled_renewal_help">Pide ayuda con tu renovación</string>
+
+    <!-- Days tracker -->
+    <plurals name="settled_days_count">
+        <item quantity="one">%1$d día en España en %2$d</item>
+        <item quantity="many">%1$d días en España en %2$d</item>
+        <item quantity="other">%1$d días en España en %2$d</item>
+    </plurals>
+    <string name="settled_days_threshold">La residencia fiscal empieza a partir de %d días.</string>
+    <plurals name="settled_days_abroad">
+        <item quantity="one">%d día fuera este año</item>
+        <item quantity="many">%d días fuera este año</item>
+        <item quantity="other">%d días fuera este año</item>
+    </plurals>
+    <plurals name="settled_days_longest">
+        <item quantity="one">Ausencia más larga: %d día</item>
+        <item quantity="many">Ausencia más larga: %d días</item>
+        <item quantity="other">Ausencia más larga: %d días</item>
+    </plurals>
+    <plurals name="settled_days_current">
+        <item quantity="one">Fuera ahora: %d día</item>
+        <item quantity="many">Fuera ahora: %d días</item>
+        <item quantity="other">Fuera ahora: %d días</item>
+    </plurals>
+    <string name="settled_warn_tax">Estás cerca del umbral de residencia fiscal. Revisa tu situación fiscal.</string>
+    <string name="settled_warn_dnv">Una ausencia se acerca a los 90 días. Las pautas para nómadas digitales limitan las ausencias largas; compruébalo antes de volver a viajar.</string>
+    <string name="settled_warn_total">Has pasado mucho tiempo fuera este año. La renovación de la no lucrativa exige más de 183 días al año en España.</string>
+    <string name="settled_days_rule">Los días en que sales y vuelves cuentan como días en España.</string>
+    <string name="settled_add_trip">Añadir un viaje</string>
+    <string name="settled_trip_left">Salida de España</string>
+    <string name="settled_trip_back">Vuelta a España (déjalo vacío si sigues fuera)</string>
+    <string name="settled_trip_still_away">Sigo fuera</string>
+    <string name="settled_trip_delete">Eliminar viaje</string>
+    <string name="settled_trip_overlap">Este viaje se solapa con otro.</string>
+    <string name="settled_trip_order">La fecha de vuelta es anterior a la de salida.</string>
+    <string name="settled_backup">Guardar copia de mis viajes en mi cuenta</string>
+    <string name="settled_backup_hint">Desactivado: los viajes se quedan solo en este teléfono.</string>
+
+    <!-- Localista -->
+    <string name="settled_localista_title">Noticias de España explicadas en inglés sencillo</string>
+    <string name="settled_localista_body">Localista te explica las nuevas normas, los trámites y las noticias locales de tu ciudad.</string>
+    <string name="settled_localista_cta">Descargar Localista</string>
+
+    <string name="cancel_settled">Cancelar</string>
+    <string name="ok_settled">Aceptar</string>
+    <string name="paywall_settled_title">Desbloquea Settled en España</string>
+    <string name="paywall_settled_subtitle">Tu calendario completo, el pack de renovación, el calendario fiscal y el contador de días. Incluido en All Access, junto con todos los países. Los avisos de plazos siguen siendo gratis.</string>
+</resources>
