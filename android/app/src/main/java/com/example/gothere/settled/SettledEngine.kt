@@ -1,0 +1,181 @@
+package com.example.gothere.settled
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+
+/**
+ * Pure date engine for Settled mode. No Android types, so it runs in JVM unit tests
+ * against the shared vectors (src/test/resources/settled/es_vectors.json), which the
+ * iOS SettledEngine must also pass.
+ *
+ * Date rules (same on iOS):
+ * - Dates are calendar days, no time or zone. Reminders fire 09:00 local.
+ * - Month/year offsets clamp to the month end (31 Jan + 1 month = 28/29 Feb).
+ * - Repeats are counted from the anchor (anchor + k * repeat), so a 31 Jan anchor
+ *   never drifts to the 28th after a February.
+ * - A repeating rule shows its next occurrence on or after today.
+ * - Annual rules show the next 'month/day' on or after today.
+ * - Rules whose anchor date is missing are skipped, never guessed.
+ */
+object SettledEngine {
+
+    const val DEEP_LINK_PREFIX = "gothere://settled/rule/"
+
+    fun deepLink(ruleId: String) = DEEP_LINK_PREFIX + ruleId
+
+    /** Anchor dates known for this profile. */
+    fun anchors(p: SettledProfile): Map<String, LocalDate> {
+        val out = mutableMapOf("arrival" to p.arrival)
+        p.permitIssue?.let { out["permit_issue"] = it }
+        p.permitExpiry?.let { out["permit_expiry"] = it }
+        p.padron?.let { out["padron"] = it }
+        p.socialSecurity?.let { out["social_security"] = it }
+        // Licence clock runs from becoming a resident (DGT: "desde que hayas adquirido la
+        // residencia normal", UK page also "fecha de entrada"). We use the earliest date we
+        // know so the reminder is never late. Padrón is not a residency date.
+        out["residency_start"] = listOfNotNull(p.arrival, p.permitIssue).min()
+        return out
+    }
+
+    fun applies(rule: SettledRule, p: SettledProfile, anchors: Map<String, LocalDate> = anchors(p)): Boolean {
+        val a = rule.appliesTo
+        if (!rule.country.equals(p.country, ignoreCase = true)) return false
+        if (a.permitTypes != null && p.permitType !in a.permitTypes) return false
+        if (a.nationalities != null && p.nationality !in a.nationalities) return false
+        if (a.licenceCountries != null && p.licenceCountry !in a.licenceCountries) return false
+        if (a.ageBrackets != null && p.ageBracket !in a.ageBrackets) return false
+        if (a.usTaxpayer != null && p.usTaxpayer != a.usTaxpayer) return false
+        if (a.beckham != null && p.beckham != a.beckham) return false
+        if (!anchors.keys.containsAll(a.requiresAnchors)) return false
+        return true
+    }
+
+    /** The date a rule lands on for this profile, or null (Info rule or anchor unknown). */
+    fun dateFor(trigger: Trigger, anchors: Map<String, LocalDate>, today: LocalDate): LocalDate? = when (trigger) {
+        is Trigger.Info -> null
+        is Trigger.Annual -> {
+            val thisYear = clampedDate(today.year, trigger.month, trigger.day)
+            if (thisYear >= today) thisYear else clampedDate(today.year + 1, trigger.month, trigger.day)
+        }
+        is Trigger.Anchor -> anchors[trigger.anchor]?.let { base ->
+            fun occurrence(k: Int): LocalDate {
+                var d = base.plusMonths((trigger.years * 12 + trigger.months + k * trigger.repeatMonths).toLong())
+                    .plusDays(trigger.days.toLong())
+                if (trigger.alignYearEnd) d = LocalDate.of(d.year, 12, 31)
+                return d
+            }
+            var d = occurrence(0)
+            if (trigger.repeatMonths > 0) {
+                var k = 0
+                while (d < today && k < 1000) { k++; d = occurrence(k) }
+            }
+            d
+        }
+    }
+
+    fun timeline(p: SettledProfile, rules: SettledRules, today: LocalDate): List<Deadline> {
+        val anchors = anchors(p)
+        return rules.rules
+            .filter { applies(it, p, anchors) }
+            .mapNotNull { rule ->
+                val date = dateFor(rule.trigger, anchors, today)
+                if (rule.trigger !is Trigger.Info && date == null) return@mapNotNull null
+                Deadline(
+                    rule = rule,
+                    date = date,
+                    daysUntil = date?.let { ChronoUnit.DAYS.between(today, it) },
+                    reminderDates = date?.let { d -> rule.remindersDaysBefore.sortedDescending().map { d.minusDays(it.toLong()) } }
+                        ?: emptyList(),
+                    explanation = fill(rule.explanation, rules.values),
+                )
+            }
+            .sortedWith(compareBy<Deadline> { it.date == null }.thenBy { it.date }.thenBy { it.rule.id })
+    }
+
+    /** Upcoming dated items, soonest first; used for the Localista bridge doc. */
+    fun nextDeadlines(timeline: List<Deadline>, n: Int = 3): List<Deadline> =
+        timeline.filter { it.date != null && !it.isPast }.take(n)
+
+    fun topics(timeline: List<Deadline>): List<String> =
+        timeline.flatMap { it.rule.topics }.distinct().sorted()
+
+    /** Replaces {key} with values from the rules file (FEIE cap, fees). Unknown keys stay. */
+    fun fill(text: String, values: Map<String, String>): String =
+        Regex("\\{([a-z0-9_]+)\\}").replace(text) { m -> values[m.groupValues[1]] ?: m.value }
+
+    private fun clampedDate(year: Int, month: Int, day: Int): LocalDate {
+        val first = LocalDate.of(year, month, 1)
+        return first.withDayOfMonth(minOf(day, first.lengthOfMonth()))
+    }
+
+    // Parsing (org.json, same as Plan B). Throws on a malformed file so tests catch it.
+
+    fun parse(json: String): SettledRules {
+        val o = JSONObject(json)
+        val values = o.optJSONObject("values")?.let { v -> v.keys().asSequence().associateWith { v.get(it).toString() } } ?: emptyMap()
+        val t = o.getJSONObject("tracker")
+        val tracker = TrackerConfig(
+            taxThresholdDays = t.getInt("tax_threshold_days"),
+            warnDaysInCountry = t.getInt("warn_days_in_country"),
+            dnvAbsenceLimitDays = t.getInt("dnv_absence_limit_days"),
+            warnAbsenceDays = t.getInt("warn_absence_days"),
+            generalAbsenceLimitDays = t.getInt("general_absence_limit_days"),
+            warnTotalAbsenceDays = t.getInt("warn_total_absence_days"),
+        )
+        val skus = o.optJSONObject("skus")?.let { s -> s.keys().asSequence().associateWith { s.getString(it) } } ?: emptyMap()
+        val arr = o.getJSONArray("rules")
+        val rules = (0 until arr.length()).map { parseRule(arr.getJSONObject(it), o.getString("country")) }
+        return SettledRules(o.getInt("version"), o.getString("country"), values, tracker, rules, skus)
+    }
+
+    private fun parseRule(r: JSONObject, defaultCountry: String): SettledRule {
+        val tr = r.getJSONObject("trigger")
+        val trigger = when (val type = tr.getString("type")) {
+            "anchor" -> Trigger.Anchor(
+                anchor = tr.getString("anchor"),
+                years = tr.optInt("years"), months = tr.optInt("months"), days = tr.optInt("days"),
+                repeatMonths = tr.optInt("repeat_months"), alignYearEnd = tr.optBoolean("align_year_end"),
+            )
+            "annual" -> Trigger.Annual(tr.getInt("month"), tr.getInt("day"))
+            "info" -> Trigger.Info
+            else -> error("rule ${r.optString("id")}: unknown trigger $type")
+        }
+        val a = r.optJSONObject("applies_to") ?: JSONObject()
+        val appliesTo = AppliesTo(
+            permitTypes = a.optJSONArray("permit_types")?.strings()?.map { PermitType.valueOf(it) }?.toSet(),
+            nationalities = a.optJSONArray("nationalities")?.strings()?.map { Nationality.valueOf(it) }?.toSet(),
+            licenceCountries = a.optJSONArray("licence_countries")?.strings()?.map { LicenceCountry.valueOf(it) }?.toSet(),
+            ageBrackets = a.optJSONArray("age_brackets")?.strings()?.map { AgeBracket.valueOf(it) }?.toSet(),
+            usTaxpayer = if (a.has("us_taxpayer")) a.getBoolean("us_taxpayer") else null,
+            beckham = if (a.has("beckham")) a.getBoolean("beckham") else null,
+            requiresAnchors = a.optJSONArray("requires_anchors")?.strings()?.toSet() ?: emptySet(),
+        )
+        val cta = r.optJSONObject("partner_cta")?.let {
+            PartnerCta(it.getJSONArray("partner_ids").strings(), it.getInt("show_from_days_before"))
+        }
+        return SettledRule(
+            id = r.getString("id"),
+            country = r.optString("country", defaultCountry),
+            category = Category.valueOf(r.getString("category")),
+            topics = r.optJSONArray("topics")?.strings() ?: emptyList(),
+            appliesTo = appliesTo,
+            trigger = trigger,
+            remindersDaysBefore = r.optJSONArray("reminders_days_before")?.let { arr -> (0 until arr.length()).map { arr.getInt(it) } } ?: emptyList(),
+            tier = Tier.valueOf(r.getString("tier")),
+            title = r.getString("title"),
+            explanation = r.getString("explanation"),
+            checklist = r.optJSONArray("checklist")?.strings() ?: emptyList(),
+            sourceUrl = r.getString("source_url"),
+            secondaryUrl = r.optString("secondary_url").ifBlank { null },
+            lastVerified = LocalDate.parse(r.getString("last_verified")),
+            disputed = r.optBoolean("disputed"),
+            variesByRegion = r.optBoolean("varies_by_region"),
+            partnerCta = cta,
+            action = r.optString("action").ifBlank { null },
+        )
+    }
+
+    private fun JSONArray.strings(): List<String> = (0 until length()).map { getString(it) }
+}

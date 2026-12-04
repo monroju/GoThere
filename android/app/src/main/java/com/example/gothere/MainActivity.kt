@@ -146,6 +146,9 @@ sealed class Route(val route: String) {
     data object VisaWizard : Route("visa_wizard/{countryId}") {
         fun create(countryId: String) = "visa_wizard/$countryId"
     }
+    data object Settled : Route("settled?rule={rule}") {
+        fun create(ruleId: String?) = if (ruleId == null) "settled" else "settled?rule=$ruleId"
+    }
     data object CityMap : Route("city_map/{countryId}/{cityId}") {
         fun create(countryId: String, cityId: String) = "city_map/$countryId/$cityId"
     }
@@ -177,6 +180,8 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        com.example.gothere.settled.SettledDeepLink.capture(this, intent)
+        com.example.gothere.settled.SettledReminders.trackOpen(intent)
         com.example.gothere.notify.NotificationOpen.track(intent)
     }
 
@@ -205,7 +210,14 @@ class MainActivity : AppCompatActivity() {
         )
         com.example.gothere.util.Analytics.init(applicationContext)
         // Opened from a notification? Skip on recreation (rotation) so one tap logs once.
-        if (savedInstanceState == null) com.example.gothere.notify.NotificationOpen.track(intent)
+        if (savedInstanceState == null) {
+            com.example.gothere.settled.SettledDeepLink.capture(this, intent)
+            com.example.gothere.settled.SettledReminders.trackOpen(intent)
+            com.example.gothere.notify.NotificationOpen.track(intent)
+        }
+        // Settled mode: keep reminders and the Localista bridge doc fresh (no-op without a profile).
+        com.example.gothere.settled.SettledReminders.reschedule(applicationContext)
+        if (com.example.gothere.settled.SettledFlag.isOn(applicationContext)) com.example.gothere.settled.SettledStore.syncProfile(applicationContext)
         com.example.gothere.util.InstallAttribution.resolveOnce(applicationContext)
         runCatching {
             com.google.firebase.auth.FirebaseAuth.getInstance().addAuthStateListener { fa ->
@@ -371,6 +383,14 @@ private fun MainAppContent(
     onCountryChange: (String) -> Unit
 ) {
     val navController = rememberNavController()
+    // Settled deep links (reminders, Localista): gothere://settled/rule/<id>
+    val settledLink by com.example.gothere.settled.SettledDeepLink.pending.collectAsState()
+    LaunchedEffect(settledLink) {
+        settledLink?.let { rule ->
+            navController.navigate(Route.Settled.create(rule.ifEmpty { null })) { launchSingleTop = true }
+            com.example.gothere.settled.SettledDeepLink.pending.value = null
+        }
+    }
     var showCountryDropdown by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var deleteError by remember { mutableStateOf<String?>(null) }
@@ -685,6 +705,15 @@ private fun AppNavHost(
             )
         }
         composable(Route.Settings.route) { settings() }
+        composable(
+            Route.Settled.route,
+            arguments = listOf(androidx.navigation.navArgument("rule") { nullable = true; defaultValue = null })
+        ) { backStackEntry ->
+            com.example.gothere.settled.SettledScreen(
+                highlightRule = backStackEntry.arguments?.getString("rule"),
+                onOpenPaywall = { onRequestPaywall("all") }
+            )
+        }
         composable(Route.GetHelp.route) {
             com.example.gothere.ui.GetHelpScreen(onBack = { navController.popBackStack() })
         }

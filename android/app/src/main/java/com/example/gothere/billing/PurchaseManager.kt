@@ -98,6 +98,14 @@ class PurchaseManager private constructor(private val appContext: Context) : Pur
         const val PRODUCT_EUROPE_BUNDLE = "com.gothere.europe_bundle"
         const val PRODUCT_AMERICAS_BUNDLE = "com.gothere.americas_bundle"
 
+        // Settled mode (post move). Ids mirror assets/settled/es_rules.json "skus".
+        // Not yet created in Play Console: queries simply return nothing until they are.
+        // They unlock Settled paid features only, never country content.
+        const val PRODUCT_SETTLED_ANNUAL = "com.gothere.settled_annual"            // SUBS
+        const val PRODUCT_RESIDENCY_PASS = "com.gothere.residency_pass"            // INAPP, multi year
+        const val PRODUCT_BUNDLE_SETTLED_LOCALISTA = "com.gothere.bundle_settled_localista" // placeholder, not queried
+        val SETTLED_SKUS = setOf(PRODUCT_SETTLED_ANNUAL, PRODUCT_RESIDENCY_PASS)
+
         /** Countries unlocked by the Europe region bundle. Excludes Spain (always free). */
         val EUROPE_BUNDLE_COUNTRIES = listOf(
             "portugal", "ireland", "italy", "germany", "poland", "hungary", "uk_ancestry"
@@ -238,7 +246,13 @@ class PurchaseManager private constructor(private val appContext: Context) : Pur
                         .build()
                 )
             }
-            SUBSCRIPTION_SKUS.forEach { sku ->
+            add(
+                QueryProductDetailsParams.Product.newBuilder()
+                    .setProductId(PRODUCT_RESIDENCY_PASS)
+                    .setProductType(BillingClient.ProductType.INAPP)
+                    .build()
+            )
+            (SUBSCRIPTION_SKUS + PRODUCT_SETTLED_ANNUAL).forEach { sku ->
                 add(
                     QueryProductDetailsParams.Product.newBuilder()
                         .setProductId(sku)
@@ -325,7 +339,7 @@ class PurchaseManager private constructor(private val appContext: Context) : Pur
      */
     private fun processPurchases(purchases: List<Purchase>) {
         val (subsPurchases, inappPurchases) = purchases.partition { purchase ->
-            purchase.products.any { it in SUBSCRIPTION_SKUS }
+            purchase.products.any { it in SUBSCRIPTION_SKUS || it == PRODUCT_SETTLED_ANNUAL }
         }
         reconcileFromPurchases(
             inappPurchases = inappPurchases,
@@ -381,6 +395,7 @@ class PurchaseManager private constructor(private val appContext: Context) : Pur
                         unlockedCountries.addAll(AMERICAS_BUNDLE_COUNTRIES)
                         skus.add(productId)
                     }
+                    PRODUCT_RESIDENCY_PASS -> skus.add(productId)
                 }
             }
         }
@@ -389,6 +404,8 @@ class PurchaseManager private constructor(private val appContext: Context) : Pur
         for (purchase in subsPurchases) {
             if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) continue
             if (!purchase.isAcknowledged) acknowledgePurchase(purchase)
+            // Settled annual is a SUBS product but must not flip the all-access state.
+            if (PRODUCT_SETTLED_ANNUAL in purchase.products) skus.add(PRODUCT_SETTLED_ANNUAL)
             if (purchase.products.any { it in SUBSCRIPTION_SKUS }) {
                 sawSubscription = true
                 // Write the iapPurchases/{purchaseToken} lookup so the Firebase
@@ -562,6 +579,10 @@ class PurchaseManager private constructor(private val appContext: Context) : Pur
         if (ALL_PAID_COUNTRIES.all { it in _purchasedCountries.value }) return true
         return false
     }
+
+    /** Settled mode paid features: any all-access route, or a Settled product. */
+    fun hasSettledAccess(): Boolean =
+        hasAllAccess() || _ownedSKUs.value.any { it in SETTLED_SKUS }
 
     fun getFormattedPrice(productId: String): String? {
         val details = _productDetails.value[productId] ?: return null

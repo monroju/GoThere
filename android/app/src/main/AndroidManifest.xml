@@ -43,7 +43,18 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Settled mode deep links from reminders and Localista: gothere://settled/rule/<id> -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="gothere" android:host="settled" />
+            </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".settled.SettledReminderReceiver"
+            android:exported="false" />
 
         <!-- Broadcast Receiver for Notifications -->
         <receiver

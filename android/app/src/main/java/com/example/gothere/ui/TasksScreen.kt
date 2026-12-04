@@ -420,6 +420,15 @@ fun TasksScreen(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 80.dp)
             ) {
+                // --- Settled mode entry (post move, flag settled_mode, Spain only) ---
+                if (countryId == "spain" && navController != null && com.example.gothere.settled.SettledFlag.isOn(context)) {
+                    item(key = "settled") {
+                        com.example.gothere.settled.SettledEntryCard(onOpen = {
+                            navController.navigate(com.example.gothere.Route.Settled.create(null)) { launchSingleTop = true }
+                        })
+                    }
+                }
+
                 // --- Plan B entry for people with no move date (PLAN_B_SPEC 4.1) ---
                 if (moveCountdown == null && navController != null) {
                     item(key = "planb") {

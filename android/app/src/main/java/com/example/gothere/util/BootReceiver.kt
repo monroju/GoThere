@@ -11,6 +11,8 @@ import kotlinx.coroutines.launch
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            // Settled mode deadline reminders (PostHog is not set up here: use the cached flag).
+            com.example.gothere.settled.SettledReminders.reschedule(context, com.example.gothere.settled.SettledFlag.isOnCached(context))
             // Re-schedule notifications after phone reboot
             val repo = EventsRepository()
             CoroutineScope(Dispatchers.IO).launch {

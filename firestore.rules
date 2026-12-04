@@ -135,6 +135,15 @@ service cloud.firestore {
       }
 
       // Wizard results
+      // Settled mode (post move). "profile" holds the SettledProfile plus nextDeadlines
+      // and topics, read by Localista (same Firebase project, same uid). "trips" exists
+      // only when the user turns on backup (off by default). Owner only.
+      match /settled/{docId} {
+        allow read, delete: if request.auth != null && request.auth.uid == uid;
+        allow create, update: if request.auth != null && request.auth.uid == uid
+          && docId in ['profile', 'trips'];
+      }
+
       match /wizardResults/{resultId} {
         allow read, write: if request.auth != null && request.auth.uid == uid;
       }
