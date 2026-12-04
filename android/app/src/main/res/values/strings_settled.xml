@@ -114,4 +114,6 @@
 
     <string name="cancel_settled">Cancel</string>
     <string name="ok_settled">OK</string>
+    <string name="paywall_settled_title">Unlock Settled in Spain</string>
+    <string name="paywall_settled_subtitle">Your full timeline, renewal pack, tax calendar and days tracker. Included in All Access, along with every country. Deadline reminders stay free.</string>
 </resources>
