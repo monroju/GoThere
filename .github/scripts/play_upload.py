@@ -1,5 +1,6 @@
-"""Upload a GoThere AAB to the Play production track, committed with
-changesNotSentForReview=true (operator clicks Send changes for review in Play Console).
+"""Upload a GoThere AAB to the Play production track as a DRAFT release.
+A draft is never reviewed or rolled out on its own: the operator opens it in Play Console
+and starts the rollout (Review release > Start rollout), which sends it for review.
 
 python play_upload.py <aab> <versionCode> <versionName> <release_notes.json> <service_account.json>
 """
@@ -35,16 +36,21 @@ def main(aab, vc, vn, notes_path, sa_path):
         if int(r.json()["versionCode"]) != int(vc):
             sys.exit("uploaded versionCode does not match")
         r = s.put(f"{B}/edits/{edit}/tracks/production", json={"track": "production", "releases": [
-            {"name": vn, "versionCodes": [str(vc)], "status": "completed", "releaseNotes": notes}]})
+            {"name": vn, "versionCodes": [str(vc)], "status": "draft", "releaseNotes": notes}]})
         print("track", r.status_code, r.text[:300])
         if r.status_code != 200:
             sys.exit(1)
+        # When other changes are pending, Play wants changesNotSentForReview=true; when nothing
+        # is pending it rejects that flag. The release is a draft either way, so it is never
+        # sent for review by this commit.
         r = s.post(f"{B}/edits/{edit}:commit?changesNotSentForReview=true")
+        if r.status_code == 400 and "sent for review automatically" in r.text:
+            r = s.post(f"{B}/edits/{edit}:commit")
         print("commit", r.status_code, r.text[:300])
         if r.status_code != 200:
             sys.exit(1)
         edit = None
-        print(f"vc{vc} ({vn}) is on production as a draft. Send changes for review in Play Console.")
+        print(f"vc{vc} ({vn}) is a DRAFT release on production. Start the rollout in Play Console.")
     finally:
         if edit:
             s.delete(f"{B}/edits/{edit}")
