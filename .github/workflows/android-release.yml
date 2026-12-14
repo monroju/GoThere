@@ -3,12 +3,12 @@ name: Android release AAB
 # Manual: Actions > Android release AAB > Run workflow.
 # Builds the signed release bundle from repo secrets, checks it is signed with the
 # GoThere upload key, keeps it as an artifact and (upload=true) puts it on the Play
-# production track as a draft. Sending it for review stays a manual click in Play Console.
+# production track as a DRAFT release. Starting the rollout stays a manual click in Play Console.
 on:
   workflow_dispatch:
     inputs:
       upload:
-        description: "Upload to Play production as a draft (not sent for review)"
+        description: "Upload to Play production as a draft release (operator starts rollout)"
         type: boolean
         default: false
 
@@ -103,7 +103,7 @@ jobs:
           path: ${{ runner.temp }}/gothere-vc${{ env.VC }}.aab
           retention-days: 14
 
-      - name: Upload to Play (draft, not sent for review)
+      - name: Upload to Play (draft release)
         if: ${{ inputs.upload }}
         env:
           PLAY_SA_JSON: ${{ secrets.PLAY_SA_JSON }}
