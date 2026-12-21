@@ -37,6 +37,17 @@
     <string name="settled_fnmt_ecc">ECC</string>
     <string name="settled_fnmt_unknown">No lo sé</string>
     <string name="settled_fnmt_hint">Tu navegador muestra el tipo en los detalles del certificado. Los certificados emitidos antes de 2026 son RSA. Solo se guarda en este teléfono.</string>
+    <string name="settled_family_members">Familiares que se mudan contigo</string>
+    <string name="settled_family_0">Ninguno</string>
+    <string name="settled_family_1">1</string>
+    <string name="settled_family_2">2</string>
+    <string name="settled_family_3">3</string>
+    <string name="settled_family_4plus">4 o más</string>
+    <string name="settled_funds_title">Dinero que tienes que acreditar</string>
+    <string name="settled_funds_monthly">Al menos %1$s al mes (%2$s al año) para ti y %3$d familiares.</string>
+    <string name="settled_funds_annual">Al menos %1$s al año para ti y %2$d familiares.</string>
+    <string name="settled_funds_disputed">La norma es un porcentaje del salario mínimo. Las oficinas no coinciden en si lo comprueban por mes o por año, así que pregunta en la tuya antes de solicitar.</string>
+    <string name="settled_ready_count">%1$d de %2$d listos</string>
     <string name="settled_date_not_set">Sin fecha</string>
     <string name="settled_nationality">Nacionalidad</string>
     <string name="settled_nat_us">EE. UU.</string>

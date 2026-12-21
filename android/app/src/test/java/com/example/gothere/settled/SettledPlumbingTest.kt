@@ -140,4 +140,57 @@ class SettledPlumbingTest {
         val old = JSONObject(SettledStore.encodeProfile(profile).toString()).apply { remove("fnmtKind"); remove("fnmtExpiry") }
         assertEquals(profile, SettledStore.decodeProfile(old))
     }
+
+    @Test
+    fun fundsNlvHousehold() {
+        val f = rules.funds.getValue(PermitType.NLV)
+        assertEquals("monthly", f.basis)
+        listOf(0 to 2400.0, 1 to 3000.0, 2 to 3600.0, 3 to 4200.0).forEach { (n, monthly) ->
+            val need = SettledEngine.fundsNeeded(f, n)
+            assertEquals("$n", monthly, need.monthlyEur, 0.001)
+            assertEquals("$n", monthly * 12, need.annualEur, 0.001)
+        }
+        assertEquals(2400.0, SettledEngine.fundsNeeded(f, -1).monthlyEur, 0.001)
+    }
+
+    @Test
+    fun fundsDnvHousehold() {
+        val f = rules.funds.getValue(PermitType.DNV)
+        assertTrue(f.disputed)
+        listOf(0 to 34188.0, 1 to 47008.5, 2 to 51282.0, 3 to 55555.5).forEach { (n, annual) ->
+            assertEquals("$n", annual, SettledEngine.fundsNeeded(f, n).annualEur, 0.001)
+        }
+        assertEquals(2849.0, SettledEngine.fundsNeeded(f, 0).monthlyEur, 0.001)
+    }
+
+    @Test
+    fun fundsParsedFromRules() {
+        assertEquals(setOf(PermitType.NLV, PermitType.DNV), rules.funds.keys)
+        rules.funds.values.forEach {
+            val host = java.net.URI(it.sourceUrl).host
+            assertTrue(host, host.endsWith("boe.es") || host.endsWith(".gob.es"))
+            assertEquals(LocalDate.of(2026, 12, 21), it.lastVerified)
+        }
+        assertEquals(600.0, rules.funds.getValue(PermitType.NLV).indexMonthlyEur, 0.001)
+        assertEquals(17094.0, rules.funds.getValue(PermitType.DNV).indexAnnualEur, 0.001)
+    }
+
+    @Test
+    fun readinessCountsAndKeys() {
+        val list = listOf("Passport", "Proof of funds", "Health insurance")
+        val ticked = setOf(SettledEngine.readinessKey("r", "Passport"), SettledEngine.readinessKey("r", " Health insurance "),
+            SettledEngine.readinessKey("other", "Proof of funds"))
+        assertEquals(2 to 3, SettledEngine.readiness("r", list, ticked))
+        assertEquals(0 to 0, SettledEngine.readiness("r", emptyList(), ticked))
+        assertEquals(0 to 3, SettledEngine.readiness("r", listOf("Passport (new)", "Proof", "Insurance"), ticked))
+    }
+
+    @Test
+    fun familyMembersStaysOnDevice() {
+        val p = profile.copy(familyMembers = 2)
+        assertEquals(p, SettledStore.decodeProfile(JSONObject(SettledStore.encodeProfile(p).toString())))
+        assertTrue("familyMembers" !in SettledStore.profileMap(p).keys)
+        val old = JSONObject(SettledStore.encodeProfile(profile).toString()).apply { remove("familyMembers") }
+        assertEquals(0, SettledStore.decodeProfile(old).familyMembers)
+    }
 }

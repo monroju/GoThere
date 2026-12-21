@@ -31,7 +31,30 @@ data class SettledProfile(
     /** FNMT digital certificate. Kept on the device only, never in the Firestore bridge doc. */
     val fnmtExpiry: LocalDate? = null,
     val fnmtKind: FnmtKind = FnmtKind.UNKNOWN,
+    /** Family members who move with the applicant (funds check). Device only. */
+    val familyMembers: Int = 0,
 )
+
+/**
+ * Money a residence permit asks for, from the rules file `funds` block. Amount =
+ * index x (applicant% + first family member% + other family members% each) / 100.
+ * [basis] says whether the law states it per month ("monthly") or per year ("annual").
+ */
+data class FundsRule(
+    val index: String,
+    val indexMonthlyEur: Double,
+    val indexAnnualEur: Double,
+    val applicantPct: Int,
+    val firstFamilyPct: Int,
+    val otherFamilyPct: Int,
+    val basis: String,
+    val sourceUrl: String,
+    val lastVerified: LocalDate,
+    val disputed: Boolean,
+)
+
+/** Amount for a household. Monthly and annual are both filled; [basis] is the one the source states. */
+data class FundsNeeded(val monthlyEur: Double, val annualEur: Double, val basis: String, val disputed: Boolean)
 
 enum class Tier { FREE, PAID }
 enum class Category { RESIDENCY, PADRON, DRIVING, HEALTHCARE, CITIZENSHIP, TAX_ES, TAX_US, DIGITAL_ID }
@@ -111,6 +134,7 @@ data class SettledRules(
     val tracker: TrackerConfig,
     val rules: List<SettledRule>,
     val skus: Map<String, String>,
+    val funds: Map<PermitType, FundsRule> = emptyMap(),
 )
 
 /** One computed timeline row. date is null for Info rules. */

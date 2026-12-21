@@ -49,6 +49,7 @@ object SettledStore {
     private const val KEY_PROFILE = "profile_v1"
     private const val KEY_TRIPS = "trips_v1"
     private const val KEY_BACKUP = "trips_backup_on"
+    private const val KEY_READY = "renewal_ready_v1"
 
     @Volatile private var cachedRules: Pair<String, SettledRules>? = null
 
@@ -76,11 +77,20 @@ object SettledStore {
 
     fun clear(context: Context) {
         SettledReminders.cancelAll(context)
-        prefs(context).edit().remove(KEY_PROFILE).remove(KEY_TRIPS).remove(KEY_BACKUP).apply()
+        prefs(context).edit().remove(KEY_PROFILE).remove(KEY_TRIPS).remove(KEY_BACKUP).remove(KEY_READY).apply()
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
         val col = FirebaseFirestore.getInstance().collection("users").document(uid).collection("settled")
         col.document("profile").delete()
         col.document("trips").delete()
+    }
+
+    // Renewal readiness ticks (device only), keys from SettledEngine.readinessKey.
+
+    fun readyKeys(context: Context): Set<String> = prefs(context).getStringSet(KEY_READY, emptySet())!!.toSet()
+
+    fun setReady(context: Context, key: String, ready: Boolean) {
+        val now = readyKeys(context).let { if (ready) it + key else it - key }
+        prefs(context).edit().putStringSet(KEY_READY, now).apply()
     }
 
     /** Writes the bridge doc. Called on save and on app open so nextDeadlines stays fresh. */
@@ -123,6 +133,7 @@ object SettledStore {
     private fun localOnlyMap(p: SettledProfile): Map<String, Any?> = mapOf(
         "fnmtExpiry" to p.fnmtExpiry?.toString(),
         "fnmtKind" to p.fnmtKind.name,
+        "familyMembers" to p.familyMembers,
     )
 
     fun decodeProfile(o: JSONObject): SettledProfile {
@@ -138,6 +149,7 @@ object SettledStore {
             usTaxpayer = o.optBoolean("usTaxpayer"), beckham = o.optBoolean("beckham"),
             fnmtExpiry = d("fnmtExpiry"),
             fnmtKind = runCatching { FnmtKind.valueOf(o.optString("fnmtKind", "UNKNOWN")) }.getOrDefault(FnmtKind.UNKNOWN),
+            familyMembers = o.optInt("familyMembers", 0),
         )
     }
 

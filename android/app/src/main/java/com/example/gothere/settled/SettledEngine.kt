@@ -97,6 +97,26 @@ object SettledEngine {
             .sortedWith(compareBy<Deadline> { it.date == null }.thenBy { it.date }.thenBy { it.rule.id })
     }
 
+    /** Funds a permit asks for, for the applicant plus [familyMembers] people. */
+    fun fundsNeeded(f: FundsRule, familyMembers: Int): FundsNeeded {
+        val n = familyMembers.coerceAtLeast(0)
+        val pct = f.applicantPct + (if (n >= 1) f.firstFamilyPct else 0) + (n - 1).coerceAtLeast(0) * f.otherFamilyPct
+        return if (f.basis == "annual") {
+            val annual = f.indexAnnualEur * pct / 100
+            FundsNeeded(monthlyEur = annual / 12, annualEur = annual, basis = f.basis, disputed = f.disputed)
+        } else {
+            val monthly = f.indexMonthlyEur * pct / 100
+            FundsNeeded(monthlyEur = monthly, annualEur = monthly * 12, basis = f.basis, disputed = f.disputed)
+        }
+    }
+
+    /** Stable key for one checklist item: a reworded item starts unticked again. */
+    fun readinessKey(ruleId: String, item: String): String = "$ruleId|${item.trim().hashCode()}"
+
+    /** (ready, total) for a checklist against the set of ticked keys. */
+    fun readiness(ruleId: String, checklist: List<String>, ticked: Set<String>): Pair<Int, Int> =
+        checklist.count { readinessKey(ruleId, it) in ticked } to checklist.size
+
     /** Rows that may go to the Localista bridge doc: Digital ID rows stay on the device. */
     fun bridgeRows(timeline: List<Deadline>): List<Deadline> = timeline.filter { it.rule.category != Category.DIGITAL_ID }
 
@@ -139,7 +159,24 @@ object SettledEngine {
         val skus = o.optJSONObject("skus")?.let { s -> s.keys().asSequence().associateWith { s.getString(it) } } ?: emptyMap()
         val arr = o.getJSONArray("rules")
         val rules = (0 until arr.length()).map { parseRule(arr.getJSONObject(it), o.getString("country"), es) }
-        return SettledRules(o.getInt("version"), o.getString("country"), values, tracker, rules, skus)
+        val funds = o.optJSONObject("funds")?.let { f ->
+            f.keys().asSequence().filterNot { it.startsWith("_") }.associate { k ->
+                val x = f.getJSONObject(k)
+                PermitType.valueOf(k) to FundsRule(
+                    index = x.getString("index"),
+                    indexMonthlyEur = x.getDouble("index_monthly_eur"),
+                    indexAnnualEur = x.getDouble("index_annual_eur"),
+                    applicantPct = x.getInt("applicant_pct"),
+                    firstFamilyPct = x.getInt("first_family_pct"),
+                    otherFamilyPct = x.getInt("other_family_pct"),
+                    basis = x.getString("basis"),
+                    sourceUrl = x.getString("source_url"),
+                    lastVerified = LocalDate.parse(x.getString("last_verified")),
+                    disputed = x.optBoolean("disputed"),
+                )
+            }
+        } ?: emptyMap()
+        return SettledRules(o.getInt("version"), o.getString("country"), values, tracker, rules, skus, funds)
     }
 
     private fun parseRule(r: JSONObject, defaultCountry: String, es: Boolean = false): SettledRule {
