@@ -55,6 +55,11 @@
     <string name="settled_review_all_good">All in order. See you next quarter.</string>
     <string name="settled_review_gaps">To sort out</string>
     <string name="settled_review_more">%d more with GoThere Settled</string>
+    <string name="settled_letter_badge">From a letter you scanned</string>
+    <string name="settled_letter_sender">From: %1$s</string>
+    <string name="settled_letter_quote_label">What the letter says</string>
+    <string name="settled_letter_note">Added from your scan. Check the letter itself before you act: GoThere does not verify it. Kept on this phone only.</string>
+    <string name="settled_letter_remove">Remove</string>
     <string name="settled_date_not_set">Not set</string>
     <string name="settled_nationality">Nationality</string>
     <string name="settled_nat_us">US</string>

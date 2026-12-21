@@ -56,6 +56,11 @@
     <string name="settled_review_all_good">Todo en orden. Hasta el próximo trimestre.</string>
     <string name="settled_review_gaps">Por resolver</string>
     <string name="settled_review_more">%d más con GoThere Settled</string>
+    <string name="settled_letter_badge">De una carta que escaneaste</string>
+    <string name="settled_letter_sender">De: %1$s</string>
+    <string name="settled_letter_quote_label">Lo que dice la carta</string>
+    <string name="settled_letter_note">Añadido desde tu escaneo. Revisa la propia carta antes de actuar: GoThere no la verifica. Solo se guarda en este teléfono.</string>
+    <string name="settled_letter_remove">Quitar</string>
     <string name="settled_date_not_set">Sin fecha</string>
     <string name="settled_nationality">Nacionalidad</string>
     <string name="settled_nat_us">EE. UU.</string>

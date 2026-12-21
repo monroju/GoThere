@@ -1,6 +1,7 @@
 package com.example.gothere.settled
 
 import com.example.gothere.util.PartnerLinks
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -194,6 +195,70 @@ class SettledPlumbingTest {
         assertTrue("familyMembers" !in SettledStore.profileMap(p).keys)
         val old = JSONObject(SettledStore.encodeProfile(profile).toString()).apply { remove("familyMembers") }
         assertEquals(0, SettledStore.decodeProfile(old).familyMembers)
+    }
+
+    private val scanToday = LocalDate.of(2026, 12, 21)
+    private val quote = "Dispone de un plazo de diez días hábiles para aportar la documentación."
+
+    @Test
+    fun letterIdIsStable() {
+        val d = LocalDate.of(2027, 1, 15)
+        assertEquals(SettledEngine.letterId(d, quote), SettledEngine.letterId(d, "  $quote "))
+        assertNotEquals(SettledEngine.letterId(d, quote), SettledEngine.letterId(d.plusDays(1), quote))
+        // Pinned so iOS can check it computes the same id.
+        assertEquals(Integer.toHexString("2027-01-15|$quote".hashCode()), SettledEngine.letterId(d, quote))
+        assertTrue(SettledDeepLink.parse("gothere://settled/rule/letter_${SettledEngine.letterId(d, quote)}")!!.startsWith("letter_"))
+    }
+
+    @Test
+    fun letterFromScanFiltersBadDates() {
+        assertNull(SettledEngine.letterFrom(null, "a", quote, null, scanToday))
+        assertNull(SettledEngine.letterFrom("", "a", quote, null, scanToday))
+        assertNull(SettledEngine.letterFrom("10 días hábiles", "a", quote, null, scanToday))
+        assertNull(SettledEngine.letterFrom("2027-02-30", "a", quote, null, scanToday))
+        assertNull(SettledEngine.letterFrom("2026-12-20", "a", quote, null, scanToday))
+        assertNull(SettledEngine.letterFrom("2027-01-15", "a", "  ", null, scanToday))
+        val l = SettledEngine.letterFrom(" 2027-01-15 ", "Send the missing documents", quote, " Oficina de Extranjería ", scanToday)!!
+        assertEquals(LocalDate.of(2027, 1, 15), l.date)
+        assertEquals("Send the missing documents", l.title)
+        assertEquals("Oficina de Extranjería", l.sender)
+        assertEquals(scanToday, l.addedOn)
+        assertEquals(quote, SettledEngine.letterFrom("2027-01-15", "", quote, "", scanToday)!!.title)
+        assertNull(SettledEngine.letterFrom("2027-01-15", "", quote, "", scanToday)!!.sender)
+        assertEquals(120, SettledEngine.letterFrom("2027-01-15", "x".repeat(300), quote, null, scanToday)!!.title.length)
+    }
+
+    @Test
+    fun lettersMergeIntoTimeline() {
+        val l = SettledEngine.letterFrom("2026-12-28", "Pay the fine", quote, "DGT", scanToday)!!
+        val tl = SettledEngine.timeline(profile, rules, scanToday, listOf(l))
+        val row = tl.single { it.rule.category == Category.LETTER }
+        assertEquals("letter_${l.id}", row.rule.id)
+        assertEquals(Tier.FREE, row.rule.tier)
+        assertEquals(7L, row.daysUntil)
+        assertEquals(quote, row.explanation)
+        assertEquals(listOf(LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 27)), row.reminderDates)
+        val dated = tl.filter { it.date != null }.map { it.date!! }
+        assertEquals(dated.sorted(), dated)
+        // Reminders: the 14-day one is already past, 7 and 1 remain.
+        assertEquals(listOf(7, 1), SettledReminders.plan(tl, scanToday).filter { it.first == row.rule.id }.map { it.third })
+        assertEquals(SettledEngine.timeline(profile, rules, scanToday).size + 1, tl.size)
+    }
+
+    @Test
+    fun lettersNeverBridge() {
+        val l = SettledEngine.letterFrom("2026-12-28", "Pay the fine", quote, "DGT", scanToday)!!
+        val tl = SettledEngine.timeline(profile, rules, scanToday, listOf(l))
+        assertTrue(SettledEngine.bridgeRows(tl).none { it.rule.category == Category.LETTER })
+        assertTrue(SettledEngine.nextDeadlines(SettledEngine.bridgeRows(tl), 3).none { it.rule.id.startsWith("letter_") })
+    }
+
+    @Test
+    fun lettersRoundTrip() {
+        val a = SettledEngine.letterFrom("2027-01-15", "Send the documents", quote, "Extranjería", scanToday)!!
+        val b = SettledEngine.letterFrom("2027-03-01", "Pay", "Fecha límite: 1 de marzo", null, scanToday)!!
+        val back = SettledStore.decodeLetters(JSONArray(SettledStore.encodeLetters(listOf(a, b)).toString()))
+        assertEquals(listOf(a, b), back)
     }
 
     @Test

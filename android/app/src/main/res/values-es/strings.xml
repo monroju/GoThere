@@ -501,6 +501,8 @@
     <string name="scan_disclaimer">GoThere te explica documentos para que los entiendas. No es asesoría legal, fiscal ni migratoria. Antes de actuar, verifícalo siempre con la oficina que lo envió o con un profesional.</string>
     <string name="scan_document">Documento</string>
     <string name="scan_from_doc">Del documento:</string>
+    <string name="scan_add_to_settled">Añadir a mi calendario de Settled</string>
+    <string name="scan_added_to_settled">Añadido a tu calendario de Settled</string>
     <string name="scan_intro_body">Toma una foto de cualquier carta o formulario oficial: de migración, impuestos, tu arrendador, el banco o el servicio de salud. Te lo explicamos en inglés sencillo y te avisamos de cualquier plazo, aunque esté en otro idioma.</string>
     <string name="scan_intro_title">¿Te llegó una carta que no entiendes?</string>
     <plurals name="scan_left">

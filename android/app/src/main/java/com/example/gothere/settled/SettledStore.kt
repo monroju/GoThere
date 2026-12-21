@@ -52,6 +52,7 @@ object SettledStore {
     private const val KEY_READY = "renewal_ready_v1"
     private const val KEY_REVIEW_PREFIX = "review_v1_"
     private const val KEY_REVIEW_LOGGED_PREFIX = "review_logged_"
+    private const val KEY_LETTERS = "letters_v1"
 
     @Volatile private var cachedRules: Pair<String, SettledRules>? = null
 
@@ -80,7 +81,7 @@ object SettledStore {
     fun clear(context: Context) {
         SettledReminders.cancelAll(context)
         val prefs = prefs(context)
-        val editor = prefs.edit().remove(KEY_PROFILE).remove(KEY_TRIPS).remove(KEY_BACKUP).remove(KEY_READY)
+        val editor = prefs.edit().remove(KEY_PROFILE).remove(KEY_TRIPS).remove(KEY_BACKUP).remove(KEY_READY).remove(KEY_LETTERS)
         prefs.all.keys.filter { it.startsWith(KEY_REVIEW_PREFIX) || it.startsWith(KEY_REVIEW_LOGGED_PREFIX) }
             .forEach { editor.remove(it) }
         editor.apply()
@@ -97,6 +98,41 @@ object SettledStore {
     fun setReady(context: Context, key: String, ready: Boolean) {
         val now = readyKeys(context).let { if (ready) it + key else it - key }
         prefs(context).edit().putStringSet(KEY_READY, now).apply()
+    }
+
+    // Letter deadlines from the document scanner (device only, never synced).
+
+    fun letters(context: Context): List<LetterDeadline> =
+        prefs(context).getString(KEY_LETTERS, null)?.let { runCatching { decodeLetters(JSONArray(it)) }.getOrNull() } ?: emptyList()
+
+    /** Adds (or replaces, same id) a letter deadline and reschedules reminders. */
+    fun addLetter(context: Context, l: LetterDeadline) {
+        val now = letters(context).filter { it.id != l.id } + l
+        prefs(context).edit().putString(KEY_LETTERS, encodeLetters(now).toString()).apply()
+        SettledReminders.reschedule(context)
+    }
+
+    fun removeLetter(context: Context, id: String) {
+        prefs(context).edit().putString(KEY_LETTERS, encodeLetters(letters(context).filter { it.id != id }).toString()).apply()
+        SettledReminders.reschedule(context)
+    }
+
+    internal fun encodeLetters(list: List<LetterDeadline>): JSONArray = JSONArray().apply {
+        list.forEach { l ->
+            put(JSONObject().apply {
+                put("id", l.id); put("date", l.date.toString()); put("title", l.title); put("quote", l.quote)
+                l.sender?.let { put("sender", it) }; put("addedOn", l.addedOn.toString())
+            })
+        }
+    }
+
+    internal fun decodeLetters(a: JSONArray): List<LetterDeadline> = (0 until a.length()).map { i ->
+        val o = a.getJSONObject(i)
+        LetterDeadline(
+            id = o.getString("id"), date = LocalDate.parse(o.getString("date")), title = o.getString("title"),
+            quote = o.getString("quote"), sender = o.optString("sender").takeIf { it.isNotBlank() },
+            addedOn = LocalDate.parse(o.getString("addedOn")),
+        )
     }
 
     // Quarterly check-up answers (device only), one JSON object per period such as "2026-Q4".

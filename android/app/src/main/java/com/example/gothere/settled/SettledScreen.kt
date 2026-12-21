@@ -55,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.gothere.R
@@ -110,7 +111,8 @@ fun SettledScreen(
     }
 
     val today = remember { LocalDate.now() }
-    val timeline = remember(p) { SettledEngine.timeline(p, rules, today) }
+    var letters by remember { mutableStateOf(SettledStore.letters(context)) }
+    val timeline = remember(p, letters) { SettledEngine.timeline(p, rules, today, letters) }
     val main = timeline.filter { it.rule.category != Category.TAX_ES && it.rule.category != Category.TAX_US }
     val tax = timeline.filter { it.rule.category == Category.TAX_ES || it.rule.category == Category.TAX_US }
     val listState = rememberLazyListState()
@@ -131,7 +133,13 @@ fun SettledScreen(
             if (!paid) UnlockCard(onOpenPaywall)
         }
         item { SectionHeader(R.string.settled_section_timeline) }
-        items(main, key = { it.rule.id }) { d -> DeadlineCard(d, paid, d.rule.id == highlightRule, onOpenPaywall) }
+        items(main, key = { it.rule.id }) { d ->
+            if (d.rule.category == Category.LETTER) LetterCard(d, letters.firstOrNull { "letter_${it.id}" == d.rule.id }?.sender, d.rule.id == highlightRule) {
+                SettledStore.removeLetter(context, d.rule.id.removePrefix("letter_"))
+                Analytics.log(Analytics.LETTER_DEADLINE_REMOVED)
+                letters = SettledStore.letters(context)
+            } else DeadlineCard(d, paid, d.rule.id == highlightRule, onOpenPaywall)
+        }
         item { MissingDatesHint(p) }
         item { SectionHeader(R.string.settled_section_renewal); RenewalPack(p, timeline, paid, onOpenPaywall) }
         item { SectionHeader(R.string.settled_section_tax) }
@@ -224,6 +232,33 @@ private fun DeadlineCard(d: Deadline, paid: Boolean, highlighted: Boolean, onOpe
                 }
                 PartnerCtaRows(d, R.string.settled_partner_cta, "timeline")
                 Text(stringResource(R.string.settled_disclaimer), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** A deadline the user added from a scanned letter: the letter's own words, no official source link. */
+@Composable
+private fun LetterCard(d: Deadline, sender: String?, highlighted: Boolean, onRemove: () -> Unit) {
+    var expanded by remember { mutableStateOf(highlighted) }
+    Card(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { expanded = !expanded },
+        colors = if (highlighted) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors(),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(d.rule.title, style = MaterialTheme.typography.titleSmall)
+            Text(whenText(d), style = MaterialTheme.typography.bodyMedium,
+                color = if (d.isPast) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.settled_letter_badge), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary)
+            if (expanded) {
+                Spacer(Modifier.height(6.dp))
+                sender?.let { Text(stringResource(R.string.settled_letter_sender, it), style = MaterialTheme.typography.bodySmall) }
+                Text(stringResource(R.string.settled_letter_quote_label), style = MaterialTheme.typography.labelSmall)
+                Text("“${d.explanation}”", style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic)
+                Text(stringResource(R.string.settled_letter_note), style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                TextButton(onClick = onRemove) { Text(stringResource(R.string.settled_letter_remove), color = MaterialTheme.colorScheme.error) }
             }
         }
     }

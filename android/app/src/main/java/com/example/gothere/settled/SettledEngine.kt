@@ -78,9 +78,39 @@ object SettledEngine {
         }
     }
 
-    fun timeline(p: SettledProfile, rules: SettledRules, today: LocalDate): List<Deadline> {
+    /** Reminder offsets for letter deadlines: letters usually give short windows. */
+    val LETTER_REMINDERS = listOf(14, 7, 1)
+
+    /** Stable id for a letter deadline (same date + quote = same id). Same value as iOS. */
+    fun letterId(date: LocalDate, quote: String): String = Integer.toHexString("$date|${quote.trim()}".hashCode())
+
+    /**
+     * A letter deadline from one scanned deadline, or null when it can't go on the timeline:
+     * no real ISO date, a date already past, or no verbatim quote to show.
+     */
+    fun letterFrom(dateIso: String?, action: String, quote: String, sender: String?, today: LocalDate): LetterDeadline? {
+        val date = dateIso?.trim()?.takeIf { Regex("\\d{4}-\\d{2}-\\d{2}").matches(it) }
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null
+        if (date < today || quote.isBlank()) return null
+        val title = action.trim().ifBlank { quote.trim() }.let { if (it.length > 120) it.take(119).trimEnd() + "…" else it }
+        return LetterDeadline(letterId(date, quote), date, title, quote.trim(), sender?.trim()?.takeIf { it.isNotEmpty() }, today)
+    }
+
+    /** Timeline rows for letters the user added from the document scanner. */
+    fun letterRows(letters: List<LetterDeadline>, today: LocalDate): List<Deadline> = letters.map { l ->
+        val rule = SettledRule(
+            id = "letter_${l.id}", country = "ES", category = Category.LETTER, topics = emptyList(),
+            appliesTo = AppliesTo(), trigger = Trigger.Info, remindersDaysBefore = LETTER_REMINDERS, tier = Tier.FREE,
+            title = l.title, explanation = l.quote, checklist = emptyList(), sourceUrl = "", secondaryUrl = null,
+            lastVerified = l.addedOn, disputed = false, variesByRegion = false, partnerCta = null, action = null,
+        )
+        Deadline(rule, l.date, ChronoUnit.DAYS.between(today, l.date),
+            LETTER_REMINDERS.sortedDescending().map { l.date.minusDays(it.toLong()) }, l.quote)
+    }
+
+    fun timeline(p: SettledProfile, rules: SettledRules, today: LocalDate, letters: List<LetterDeadline> = emptyList()): List<Deadline> {
         val anchors = anchors(p)
-        return rules.rules
+        return (rules.rules
             .filter { applies(it, p, anchors) }
             .mapNotNull { rule ->
                 val date = dateFor(rule.trigger, anchors, today)
@@ -93,7 +123,7 @@ object SettledEngine {
                         ?: emptyList(),
                     explanation = fill(rule.explanation, rules.values),
                 )
-            }
+            } + letterRows(letters, today))
             .sortedWith(compareBy<Deadline> { it.date == null }.thenBy { it.date }.thenBy { it.rule.id })
     }
 
@@ -152,8 +182,9 @@ object SettledEngine {
         )
     }
 
-    /** Rows that may go to the Localista bridge doc: Digital ID rows stay on the device. */
-    fun bridgeRows(timeline: List<Deadline>): List<Deadline> = timeline.filter { it.rule.category != Category.DIGITAL_ID }
+    /** Rows that may go to the Localista bridge doc: Digital ID and letter rows stay on the device. */
+    fun bridgeRows(timeline: List<Deadline>): List<Deadline> =
+        timeline.filter { it.rule.category != Category.DIGITAL_ID && it.rule.category != Category.LETTER }
 
     /** Upcoming dated items, soonest first; used for the Localista bridge doc. */
     fun nextDeadlines(timeline: List<Deadline>, n: Int = 3): List<Deadline> =

@@ -57,7 +57,7 @@ data class FundsRule(
 data class FundsNeeded(val monthlyEur: Double, val annualEur: Double, val basis: String, val disputed: Boolean)
 
 enum class Tier { FREE, PAID }
-enum class Category { RESIDENCY, PADRON, DRIVING, HEALTHCARE, CITIZENSHIP, TAX_ES, TAX_US, DIGITAL_ID }
+enum class Category { RESIDENCY, PADRON, DRIVING, HEALTHCARE, CITIZENSHIP, TAX_ES, TAX_US, DIGITAL_ID, LETTER }
 
 /** When a rule fires. */
 sealed class Trigger {
@@ -166,3 +166,16 @@ data class ReviewResult(val yes: Int, val answered: Int, val total: Int, val gap
     val complete get() = total > 0 && answered == total
     val scorePct get() = if (total == 0) 0 else yes * 100 / total
 }
+
+/**
+ * A deadline the user added from a scanned letter. Device only: never synced, never in the
+ * Localista doc. [quote] is the verbatim sentence from the letter that states the deadline.
+ */
+data class LetterDeadline(
+    val id: String,
+    val date: LocalDate,
+    val title: String,
+    val quote: String,
+    val sender: String?,
+    val addedOn: LocalDate,
+)
