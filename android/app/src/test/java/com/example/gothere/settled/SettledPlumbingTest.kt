@@ -103,4 +103,41 @@ class SettledPlumbingTest {
         assertNull(PartnerCtaPick.pick(null, 10, live::get))
         assertEquals("genki" to "https://g", PartnerCtaPick.pick(PartnerCta(listOf("genki"), 0), 400, live::get))
     }
+
+    private fun fnmtRows(p: SettledProfile) =
+        SettledEngine.timeline(p, rules, LocalDate.of(2026, 12, 21)).filter { it.rule.category == Category.DIGITAL_ID }
+
+    @Test
+    fun fnmtRsaIsCappedAtFnmtLimit() {
+        val late = fnmtRows(profile.copy(fnmtExpiry = LocalDate.of(2030, 3, 1), fnmtKind = FnmtKind.RSA)).single()
+        assertEquals("es_fnmt_renewal_rsa", late.rule.id)
+        assertEquals(LocalDate.of(2028, 12, 31), late.date)
+        assertEquals(LocalDate.of(2028, 11, 1), late.reminderDates.first())
+        val early = fnmtRows(profile.copy(fnmtExpiry = LocalDate.of(2027, 5, 1), fnmtKind = FnmtKind.RSA)).single()
+        assertEquals(LocalDate.of(2027, 5, 1), early.date)
+    }
+
+    @Test
+    fun fnmtEccAndUnknownAreNotCapped() {
+        for (kind in listOf(FnmtKind.ECC, FnmtKind.UNKNOWN)) {
+            val row = fnmtRows(profile.copy(fnmtExpiry = LocalDate.of(2030, 3, 1), fnmtKind = kind)).single()
+            assertEquals("es_fnmt_renewal", row.rule.id)
+            assertEquals(LocalDate.of(2030, 3, 1), row.date)
+        }
+        assertTrue(fnmtRows(profile).isEmpty())
+        assertTrue(fnmtRows(profile.copy(fnmtKind = FnmtKind.RSA)).isEmpty())
+    }
+
+    @Test
+    fun fnmtStaysOnDevice() {
+        val p = profile.copy(fnmtExpiry = LocalDate.of(2027, 1, 10), fnmtKind = FnmtKind.ECC)
+        assertEquals(p, SettledStore.decodeProfile(JSONObject(SettledStore.encodeProfile(p).toString())))
+        val bridge = SettledStore.profileMap(p)
+        assertTrue(bridge.keys.none { it.startsWith("fnmt") })
+        val tl = SettledEngine.timeline(p, rules, LocalDate.of(2026, 12, 21))
+        assertTrue(tl.any { it.rule.category == Category.DIGITAL_ID })
+        assertTrue(SettledEngine.bridgeRows(tl).none { it.rule.category == Category.DIGITAL_ID })
+        val old = JSONObject(SettledStore.encodeProfile(profile).toString()).apply { remove("fnmtKind"); remove("fnmtExpiry") }
+        assertEquals(profile, SettledStore.decodeProfile(old))
+    }
 }

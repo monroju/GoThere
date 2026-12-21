@@ -415,6 +415,8 @@ fun SettledProfileForm(initial: SettledProfile?, onSaved: (SettledProfile) -> Un
     var age by remember { mutableStateOf(initial?.ageBracket ?: AgeBracket.UNDER_65) }
     var usTax by remember { mutableStateOf(initial?.usTaxpayer ?: true) }
     var beckham by remember { mutableStateOf(initial?.beckham ?: false) }
+    var fnmtExpiry by remember { mutableStateOf(initial?.fnmtExpiry) }
+    var fnmtKind by remember { mutableStateOf(initial?.fnmtKind ?: FnmtKind.UNKNOWN) }
     var showError by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -444,13 +446,21 @@ fun SettledProfileForm(initial: SettledProfile?, onSaved: (SettledProfile) -> Un
         SwitchRow(R.string.settled_us_taxpayer, usTax) { usTax = it }
         if (permit == PermitType.DNV) SwitchRow(R.string.settled_beckham, beckham) { beckham = it }
 
+        DateField(R.string.settled_date_fnmt_expiry, fnmtExpiry) { fnmtExpiry = it }
+        if (fnmtExpiry != null) {
+            Label(R.string.settled_fnmt_kind)
+            Chips(listOf(FnmtKind.RSA to R.string.settled_fnmt_rsa, FnmtKind.ECC to R.string.settled_fnmt_ecc,
+                FnmtKind.UNKNOWN to R.string.settled_fnmt_unknown), fnmtKind) { fnmtKind = it }
+            Text(stringResource(R.string.settled_fnmt_hint), style = MaterialTheme.typography.bodySmall)
+        }
+
         if (showError) Text(stringResource(R.string.settled_need_arrival), color = MaterialTheme.colorScheme.error)
         Button(modifier = Modifier.fillMaxWidth(), onClick = {
             val a = arrival
             if (a == null) { showError = true; return@Button }
             onSaved(SettledProfile(permitType = permit, permitIssue = issue, permitExpiry = expiry, arrival = a, padron = padron,
                 socialSecurity = ss, nationality = nat, licenceCountry = lic, ageBracket = age, usTaxpayer = usTax,
-                beckham = beckham && permit == PermitType.DNV))
+                beckham = beckham && permit == PermitType.DNV, fnmtExpiry = fnmtExpiry, fnmtKind = fnmtKind))
         }) { Text(stringResource(if (initial == null) R.string.settled_save else R.string.settled_save_edit)) }
         onCancel?.let { TextButton(onClick = it) { Text(stringResource(R.string.cancel_settled)) } }
         Text(stringResource(R.string.settled_disclaimer), style = MaterialTheme.typography.labelSmall)

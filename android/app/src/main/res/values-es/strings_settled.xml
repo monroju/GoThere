@@ -31,6 +31,12 @@
     <string name="settled_date_permit_expiry">Fecha de caducidad del TIE / permiso (opcional)</string>
     <string name="settled_date_padron">Fecha de empadronamiento (opcional)</string>
     <string name="settled_date_social_security">Fecha de alta en la Seguridad Social (opcional)</string>
+    <string name="settled_date_fnmt_expiry">Fecha de caducidad del certificado digital (FNMT) (opcional)</string>
+    <string name="settled_fnmt_kind">Tipo de certificado</string>
+    <string name="settled_fnmt_rsa">RSA</string>
+    <string name="settled_fnmt_ecc">ECC</string>
+    <string name="settled_fnmt_unknown">No lo sé</string>
+    <string name="settled_fnmt_hint">Tu navegador muestra el tipo en los detalles del certificado. Los certificados emitidos antes de 2026 son RSA. Solo se guarda en este teléfono.</string>
     <string name="settled_date_not_set">Sin fecha</string>
     <string name="settled_nationality">Nacionalidad</string>
     <string name="settled_nat_us">EE. UU.</string>
