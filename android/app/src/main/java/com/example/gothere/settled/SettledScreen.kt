@@ -137,6 +137,9 @@ fun SettledScreen(
         item { SectionHeader(R.string.settled_section_tax) }
         items(tax, key = { it.rule.id }) { d -> DeadlineCard(d, paid, d.rule.id == highlightRule, onOpenPaywall) }
         item { SectionHeader(R.string.settled_section_days); DaysTrackerSection(p, rules.tracker, paid, onOpenPaywall) }
+        SettledEngine.reviewPeriod(LocalDate.now())?.takeIf { SettledEngine.reviewQuestions(rules, p, it.substringAfter('-')).isNotEmpty() }?.let { period ->
+            item { SectionHeader(R.string.settled_section_review); ReviewSection(p, rules, period, paid, onOpenPaywall) }
+        }
         item { LocalistaCard(); Spacer(Modifier.height(16.dp)) }
         item {
             TextButton(onClick = { SettledStore.clear(context); profile = null }) {
@@ -313,6 +316,81 @@ private fun RenewalPack(p: SettledProfile, timeline: List<Deadline>, paid: Boole
                 scope.launch { if (TaskRepository().insertTasks(tasks).isSuccess) added = true }
             }) { Text(stringResource(if (added) R.string.settled_renewal_added else R.string.settled_renewal_add_tasks)) }
             PartnerCtaRows(renewal, R.string.settled_renewal_help, "renewal_pack")
+        }
+    }
+}
+
+/**
+ * Quarterly check-up (Q1 / Q4). Yes/no questions tied to rules that apply to this profile.
+ * Free shows the 3 most urgent gaps; paid shows every gap and can add them to tasks. Device only.
+ */
+@Composable
+private fun ReviewSection(p: SettledProfile, rules: SettledRules, period: String, paid: Boolean, onOpenPaywall: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val season = period.substringAfter('-')
+    val questions = remember(p, rules, season) { SettledEngine.reviewQuestions(rules, p, season) }
+    if (questions.isEmpty()) return
+    var answers by remember(period) { mutableStateOf(SettledStore.reviewAnswers(context, period)) }
+    val result = SettledEngine.reviewResult(questions, answers)
+    LaunchedEffect(result.complete) {
+        if (result.complete && SettledStore.markReviewLogged(context, period)) {
+            Analytics.log(Analytics.REVIEW_COMPLETED, mapOf("season" to season, "score" to result.scorePct,
+                "gaps" to result.gaps.size, "locked" to !paid))
+        }
+    }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp)) {
+            Text(stringResource(R.string.settled_review_intro), style = MaterialTheme.typography.bodySmall)
+            questions.forEach { q ->
+                Text(q.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 10.dp))
+                Row {
+                    listOf(true to R.string.settled_review_yes, false to R.string.settled_review_no).forEach { (v, label) ->
+                        FilterChip(selected = answers[q.id] == v, label = { Text(stringResource(label)) },
+                            modifier = Modifier.padding(end = 8.dp), onClick = {
+                                SettledStore.setReviewAnswer(context, period, q.id, v)
+                                answers = SettledStore.reviewAnswers(context, period)
+                            })
+                    }
+                }
+            }
+            if (!result.complete) return@Column
+            HorizontalDivider(Modifier.padding(vertical = 10.dp))
+            Text(stringResource(R.string.settled_review_score, result.yes, result.total), style = MaterialTheme.typography.titleSmall)
+            LinearProgressIndicator(progress = { result.scorePct / 100f }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+            if (result.gaps.isEmpty()) { Text(stringResource(R.string.settled_review_all_good)); return@Column }
+            Text(stringResource(R.string.settled_review_gaps), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
+            val shown = if (paid) result.gaps else result.gaps.take(3)
+            shown.forEach { q ->
+                val rule = SettledEngine.reviewRule(rules, p, q)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("• ${q.task}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    if (rule != null) TextButton(onClick = { openUrl(context, rule.sourceUrl) }) { Text(stringResource(R.string.settled_source)) }
+                }
+            }
+            if (!paid) {
+                if (result.gaps.size > shown.size) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)
+                        .clickable { Analytics.paywallSource = "settled_review"; onOpenPaywall() }) {
+                        Icon(Icons.Filled.Lock, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
+                        Text(stringResource(R.string.settled_review_more, result.gaps.size - shown.size), color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                return@Column
+            }
+            var added by remember(period) { mutableStateOf(false) }
+            val category = stringResource(R.string.settled_task_category)
+            OutlinedButton(enabled = !added, modifier = Modifier.padding(top = 8.dp), onClick = {
+                val today = LocalDate.now()
+                val quarterEnd = LocalDate.of(today.year, if (season == "Q1") 3 else 12, 1).plusMonths(1).minusDays(1)
+                val due = quarterEnd.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+                val tasks = result.gaps.map { q ->
+                    val rule = SettledEngine.reviewRule(rules, p, q)
+                    Task(title = q.task, category = category, dueAt = due, countryId = COUNTRY_ID,
+                        links = rule?.let { listOf(Link(label = "Source", url = it.sourceUrl)) } ?: emptyList())
+                }
+                scope.launch { if (TaskRepository().insertTasks(tasks).isSuccess) added = true }
+            }) { Text(stringResource(if (added) R.string.settled_renewal_added else R.string.settled_renewal_add_tasks)) }
         }
     }
 }

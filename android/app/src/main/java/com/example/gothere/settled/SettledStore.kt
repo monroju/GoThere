@@ -50,6 +50,8 @@ object SettledStore {
     private const val KEY_TRIPS = "trips_v1"
     private const val KEY_BACKUP = "trips_backup_on"
     private const val KEY_READY = "renewal_ready_v1"
+    private const val KEY_REVIEW_PREFIX = "review_v1_"
+    private const val KEY_REVIEW_LOGGED_PREFIX = "review_logged_"
 
     @Volatile private var cachedRules: Pair<String, SettledRules>? = null
 
@@ -77,7 +79,11 @@ object SettledStore {
 
     fun clear(context: Context) {
         SettledReminders.cancelAll(context)
-        prefs(context).edit().remove(KEY_PROFILE).remove(KEY_TRIPS).remove(KEY_BACKUP).remove(KEY_READY).apply()
+        val prefs = prefs(context)
+        val editor = prefs.edit().remove(KEY_PROFILE).remove(KEY_TRIPS).remove(KEY_BACKUP).remove(KEY_READY)
+        prefs.all.keys.filter { it.startsWith(KEY_REVIEW_PREFIX) || it.startsWith(KEY_REVIEW_LOGGED_PREFIX) }
+            .forEach { editor.remove(it) }
+        editor.apply()
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
         val col = FirebaseFirestore.getInstance().collection("users").document(uid).collection("settled")
         col.document("profile").delete()
@@ -91,6 +97,26 @@ object SettledStore {
     fun setReady(context: Context, key: String, ready: Boolean) {
         val now = readyKeys(context).let { if (ready) it + key else it - key }
         prefs(context).edit().putStringSet(KEY_READY, now).apply()
+    }
+
+    // Quarterly check-up answers (device only), one JSON object per period such as "2026-Q4".
+
+    fun reviewAnswers(context: Context, period: String): Map<String, Boolean> =
+        prefs(context).getString(KEY_REVIEW_PREFIX + period, null)?.let { s ->
+            runCatching { JSONObject(s).let { o -> o.keys().asSequence().associateWith { o.getBoolean(it) } } }.getOrNull()
+        } ?: emptyMap()
+
+    fun setReviewAnswer(context: Context, period: String, id: String, yes: Boolean) {
+        val now = reviewAnswers(context, period) + (id to yes)
+        prefs(context).edit().putString(KEY_REVIEW_PREFIX + period, JSONObject(now).toString()).apply()
+    }
+
+    /** True the first time it is called for [period]: the completed event fires once per check-up. */
+    fun markReviewLogged(context: Context, period: String): Boolean {
+        val key = KEY_REVIEW_LOGGED_PREFIX + period
+        if (prefs(context).getBoolean(key, false)) return false
+        prefs(context).edit().putBoolean(key, true).apply()
+        return true
     }
 
     /** Writes the bridge doc. Called on save and on app open so nextDeadlines stays fresh. */

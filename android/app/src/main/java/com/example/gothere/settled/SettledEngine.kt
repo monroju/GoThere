@@ -117,6 +117,41 @@ object SettledEngine {
     fun readiness(ruleId: String, checklist: List<String>, ticked: Set<String>): Pair<Int, Int> =
         checklist.count { readinessKey(ruleId, it) in ticked } to checklist.size
 
+    /** "Q1" (January to March) or "Q4" (October to December); null outside check-up season. */
+    fun reviewSeason(today: LocalDate): String? = when (today.monthValue) {
+        in 1..3 -> "Q1"
+        in 10..12 -> "Q4"
+        else -> null
+    }
+
+    /** Storage key for one check-up, e.g. "2026-Q4". */
+    fun reviewPeriod(today: LocalDate): String? = reviewSeason(today)?.let { "${today.year}-$it" }
+
+    /** Questions for this profile and season, most urgent first. */
+    fun reviewQuestions(rules: SettledRules, p: SettledProfile, season: String): List<ReviewQuestion> {
+        val byId = rules.rules.associateBy { it.id }
+        val anchors = anchors(p)
+        return rules.review
+            .filter { q -> season in q.seasons && q.ruleIds.any { id -> byId[id]?.let { applies(it, p, anchors) } == true } }
+            .sortedWith(compareBy({ it.priority }, { it.id }))
+    }
+
+    /** First rule behind a question that applies to the profile (its source is the question's source). */
+    fun reviewRule(rules: SettledRules, p: SettledProfile, q: ReviewQuestion): SettledRule? {
+        val anchors = anchors(p)
+        return q.ruleIds.firstNotNullOfOrNull { id -> rules.rules.firstOrNull { it.id == id && applies(it, p, anchors) } }
+    }
+
+    fun reviewResult(questions: List<ReviewQuestion>, answers: Map<String, Boolean>): ReviewResult {
+        val answered = questions.filter { it.id in answers }
+        return ReviewResult(
+            yes = answered.count { answers[it.id] == true },
+            answered = answered.size,
+            total = questions.size,
+            gaps = questions.filter { answers[it.id] == false },
+        )
+    }
+
     /** Rows that may go to the Localista bridge doc: Digital ID rows stay on the device. */
     fun bridgeRows(timeline: List<Deadline>): List<Deadline> = timeline.filter { it.rule.category != Category.DIGITAL_ID }
 
@@ -176,7 +211,19 @@ object SettledEngine {
                 )
             }
         } ?: emptyMap()
-        return SettledRules(o.getInt("version"), o.getString("country"), values, tracker, rules, skus, funds)
+        val rv = o.optJSONArray("review")
+        val review = (0 until (rv?.length() ?: 0)).map { i ->
+            val q = rv!!.getJSONObject(i)
+            ReviewQuestion(
+                id = q.getString("id"),
+                ruleIds = q.getJSONArray("rule_ids").strings(),
+                seasons = q.getJSONArray("seasons").strings().toSet(),
+                priority = q.getInt("priority"),
+                text = (if (es) q.optJSONObject("es")?.optString("text")?.takeIf { it.isNotBlank() } else null) ?: q.getString("text"),
+                task = (if (es) q.optJSONObject("es")?.optString("task")?.takeIf { it.isNotBlank() } else null) ?: q.getString("task"),
+            )
+        }
+        return SettledRules(o.getInt("version"), o.getString("country"), values, tracker, rules, skus, funds, review)
     }
 
     private fun parseRule(r: JSONObject, defaultCountry: String, es: Boolean = false): SettledRule {

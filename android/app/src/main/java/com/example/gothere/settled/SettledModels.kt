@@ -135,6 +135,7 @@ data class SettledRules(
     val rules: List<SettledRule>,
     val skus: Map<String, String>,
     val funds: Map<PermitType, FundsRule> = emptyMap(),
+    val review: List<ReviewQuestion> = emptyList(),
 )
 
 /** One computed timeline row. date is null for Info rules. */
@@ -147,4 +148,21 @@ data class Deadline(
 ) {
     val isPast: Boolean get() = daysUntil != null && daysUntil < 0
     val deepLink: String get() = SettledEngine.deepLink(rule.id)
+}
+
+/**
+ * One quarterly check-up question. Shown when any of [ruleIds] applies to the profile and the
+ * season ("Q1" or "Q4") is in [seasons]. Lower [priority] is more urgent.
+ */
+data class ReviewQuestion(
+    val id: String, val ruleIds: List<String>, val seasons: Set<String>, val priority: Int,
+    val text: String,
+    /** Short action shown for a "no" answer and used as the task title. */
+    val task: String,
+)
+
+/** [yes] of [total] answered yes; [gaps] are the "no" answers, most urgent first. */
+data class ReviewResult(val yes: Int, val answered: Int, val total: Int, val gaps: List<ReviewQuestion>) {
+    val complete get() = total > 0 && answered == total
+    val scorePct get() = if (total == 0) 0 else yes * 100 / total
 }

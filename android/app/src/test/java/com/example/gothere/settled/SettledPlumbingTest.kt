@@ -3,6 +3,8 @@ package com.example.gothere.settled
 import com.example.gothere.util.PartnerLinks
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -192,5 +194,63 @@ class SettledPlumbingTest {
         assertTrue("familyMembers" !in SettledStore.profileMap(p).keys)
         val old = JSONObject(SettledStore.encodeProfile(profile).toString()).apply { remove("familyMembers") }
         assertEquals(0, SettledStore.decodeProfile(old).familyMembers)
+    }
+
+    @Test
+    fun reviewSeasonEdges() {
+        assertEquals("Q1", SettledEngine.reviewSeason(LocalDate.of(2027, 1, 1)))
+        assertEquals("Q1", SettledEngine.reviewSeason(LocalDate.of(2027, 3, 31)))
+        assertNull(SettledEngine.reviewSeason(LocalDate.of(2027, 4, 1)))
+        assertNull(SettledEngine.reviewSeason(LocalDate.of(2027, 9, 30)))
+        assertEquals("Q4", SettledEngine.reviewSeason(LocalDate.of(2026, 10, 1)))
+        assertEquals("2026-Q4", SettledEngine.reviewPeriod(LocalDate.of(2026, 12, 31)))
+        assertNull(SettledEngine.reviewPeriod(LocalDate.of(2026, 6, 15)))
+    }
+
+    @Test
+    fun reviewQuestionsFollowProfile() {
+        val q4 = SettledEngine.reviewQuestions(rules, profile, "Q4").map { it.id }
+        assertEquals(listOf("rv_health_cover", "rv_days", "rv_funds", "rv_assets_abroad", "rv_fbar_balances", "rv_padron",
+            "rv_digital_id", "rv_licence"), q4)
+        val q1 = SettledEngine.reviewQuestions(rules, profile, "Q1").map { it.id }
+        assertTrue("rv_renta_docs" in q1 && "rv_days" !in q1)
+        val uk = profile.copy(permitType = PermitType.DNV, nationality = Nationality.UK, licenceCountry = LicenceCountry.UK, usTaxpayer = false)
+        assertTrue("rv_fbar_balances" !in SettledEngine.reviewQuestions(rules, uk, "Q4").map { it.id })
+        val student = profile.copy(permitType = PermitType.STUDENT, nationality = Nationality.OTHER,
+            licenceCountry = LicenceCountry.NONE, usTaxpayer = false)
+        assertEquals(listOf("rv_days", "rv_assets_abroad", "rv_padron", "rv_digital_id"),
+            SettledEngine.reviewQuestions(rules, student, "Q4").map { it.id })
+        assertEquals("es_permit_renewal_dnv",
+            SettledEngine.reviewRule(rules, uk, rules.review.first { it.id == "rv_health_cover" })?.id)
+    }
+
+    @Test
+    fun reviewResultScoreAndGaps() {
+        val qs = SettledEngine.reviewQuestions(rules, profile, "Q4")
+        val partial = SettledEngine.reviewResult(qs, mapOf("rv_padron" to false, "rv_health_cover" to true))
+        assertEquals(1, partial.yes); assertEquals(2, partial.answered); assertFalse(partial.complete)
+        val answers = qs.associate { it.id to true } + mapOf("rv_padron" to false, "rv_funds" to false, "rv_licence" to false)
+        val r = SettledEngine.reviewResult(qs, answers)
+        assertTrue(r.complete)
+        assertEquals(5, r.yes); assertEquals(8, r.total); assertEquals(62, r.scorePct)
+        assertEquals(listOf("rv_funds", "rv_padron", "rv_licence"), r.gaps.map { it.id })
+        assertEquals(0, SettledEngine.reviewResult(emptyList(), emptyMap()).scorePct)
+    }
+
+    @Test
+    fun reviewRulesAreValid() {
+        val ids = rules.rules.map { it.id }.toSet()
+        val es = SettledEngine.parse(listOf("src/main/assets/settled/es_rules.json", "app/src/main/assets/settled/es_rules.json")
+            .map(::File).first { it.exists() }.readText(), "es")
+        assertEquals(9, rules.review.size)
+        assertEquals(rules.review.size, rules.review.map { it.id }.toSet().size)
+        rules.review.zip(es.review).forEach { (en, sp) ->
+            assertTrue(en.id, en.ruleIds.isNotEmpty() && ids.containsAll(en.ruleIds))
+            assertTrue(en.id, en.seasons.isNotEmpty() && en.seasons.all { it == "Q1" || it == "Q4" })
+            assertTrue(en.id, en.text.isNotBlank() && en.task.isNotBlank())
+            assertNotEquals(en.id, en.text, sp.text)
+            assertNotEquals(en.id, en.task, sp.task)
+            assertEquals(en.ruleIds, sp.ruleIds)
+        }
     }
 }
