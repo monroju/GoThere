@@ -80,4 +80,27 @@ class SettledPlumbingTest {
         assertNull(PartnerLinks.urlForId(map, "grupo_abrazo", "spain"))
         assertNull(PartnerLinks.urlForId(map, "bad", "spain"))
     }
+
+    @Test
+    fun insuranceCtaOnResidencyRenewals() {
+        for (id in listOf("es_permit_renewal_nlv", "es_permit_renewal_dnv", "es_renewal_window_opens")) {
+            val cta = rules.rules.first { it.id == id }.insuranceCta
+            assertEquals(id, listOf("feather_es", "genki"), cta?.partnerIds)
+        }
+        assertNull(rules.rules.first { it.id == "es_modelo_100" }.insuranceCta)
+        assertEquals(listOf("grupo_abrazo"), rules.rules.first { it.id == "es_permit_renewal_nlv" }.partnerCta?.partnerIds)
+    }
+
+    @Test
+    fun partnerCtaPickWindowAndLiveFeed() {
+        val cta = PartnerCta(listOf("grupo_abrazo", "feather_es", "genki"), 90)
+        val live = mapOf("feather_es" to "https://f", "genki" to "https://g")
+        assertEquals("feather_es" to "https://f", PartnerCtaPick.pick(cta, 60, live::get))
+        assertEquals("feather_es" to "https://f", PartnerCtaPick.pick(cta, 90, live::get))
+        assertNull(PartnerCtaPick.pick(cta, 91, live::get))
+        assertEquals("feather_es" to "https://f", PartnerCtaPick.pick(cta, null, live::get))
+        assertNull(PartnerCtaPick.pick(cta, 10) { null })
+        assertNull(PartnerCtaPick.pick(null, 10, live::get))
+        assertEquals("genki" to "https://g", PartnerCtaPick.pick(PartnerCta(listOf("genki"), 0), 400, live::get))
+    }
 }

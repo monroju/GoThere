@@ -81,6 +81,7 @@
     <string name="settled_open_tracker">Abrir el contador de días</string>
     <string name="settled_partner_cta">Pide ayuda con esto</string>
     <string name="settled_partner_disclosure">Enlace de un socio: GoThere puede recibir una comisión sin coste extra para ti.</string>
+    <string name="settled_insurance_cta">Compara seguros médicos</string>
 
     <!-- Renewal pack -->
     <string name="settled_renewal_intro">Lo que necesitas para tu renovación. Añádelo a tu lista de tareas para irlo marcando.</string>
