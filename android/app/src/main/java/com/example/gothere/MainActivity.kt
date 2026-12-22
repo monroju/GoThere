@@ -281,6 +281,7 @@ class MainActivity : AppCompatActivity() {
             var selectedCountryId by rememberSaveable { mutableStateOf("spain") }
             LaunchedEffect(selectedCountryId) {
                 com.example.gothere.notify.FcmTopicManager.syncRuleAlertTopic(this@MainActivity, selectedCountryId)
+                com.example.gothere.util.Analytics.setDestination(selectedCountryId)
             }
             var onboardingDone by rememberSaveable {
                 mutableStateOf(OnboardingPrefs.isCompleted(this@MainActivity))
@@ -351,6 +352,9 @@ class MainActivity : AppCompatActivity() {
                             // Check if country is unlocked
                             // isCountryUnlocked also honours the Portugal first-week trial.
                             if (purchaseManager.isCountryUnlocked(newId)) {
+                                if (newId != selectedCountryId) {
+                                    com.example.gothere.util.Analytics.destinationSelected(newId, selectedCountryId, "top_bar")
+                                }
                                 selectedCountryId = newId
                                 if (BuildConfig.DEBUG) Log.d("CountrySwitch", "Switched to $newId")
                             } else {

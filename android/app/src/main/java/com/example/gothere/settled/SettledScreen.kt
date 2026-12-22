@@ -235,6 +235,7 @@ private fun PartnerCtaRow(d: Deadline, label: Int, placement: String) {
     Column(Modifier.padding(top = 6.dp)) {
         Button(onClick = {
             Analytics.log(Analytics.PARTNER_CTA_CLICKED, mapOf("partner" to hit.first, "rule_id" to d.rule.id, "placement" to placement, "is_partner" to true))
+            Analytics.affiliateClicked(hit.first, "settled_$placement", COUNTRY_ID)
             openUrl(context, hit.second)
         }) { Text(stringResource(label)) }
         Text(stringResource(R.string.settled_partner_disclosure), style = MaterialTheme.typography.labelSmall)

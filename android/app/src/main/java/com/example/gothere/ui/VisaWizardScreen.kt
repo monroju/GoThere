@@ -131,6 +131,8 @@ fun VisaWizardScreen(
                         onCompare = { showCompare = true }
                     )
                     vm.isOnSummary() -> SummaryScreen(
+                    trackId = vm.selectedTrackId.value,
+                    countryId = countryId,
                         tasks = generatedTasks,
                         isSaving = isSaving,
                         saveComplete = saveComplete,
@@ -441,6 +443,8 @@ private fun NumberQuestion(
 
 @Composable
 private fun SummaryScreen(
+    trackId: String?,
+    countryId: String,
     tasks: List<Task>,
     isSaving: Boolean,
     saveComplete: Boolean,
@@ -460,7 +464,10 @@ private fun SummaryScreen(
             // Success state
             val context = LocalContext.current
             LaunchedEffect(Unit) {
-                com.example.gothere.util.Analytics.log(com.example.gothere.util.Analytics.WIZARD_COMPLETED)
+                com.example.gothere.util.Analytics.log(com.example.gothere.util.Analytics.WIZARD_COMPLETED, mapOf(
+                    "track_id" to trackId,
+                    "country_id" to countryId
+                ))
                 ReviewHelper.onMilestone(context, ReviewMilestone.WIZARD_COMPLETED)
             }
             Column(

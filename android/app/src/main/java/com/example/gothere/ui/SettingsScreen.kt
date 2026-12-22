@@ -224,6 +224,8 @@ fun SettingsScreen(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        // Debug and sideloaded builds only, never installs from Google Play.
+        if (com.example.gothere.util.Analytics.isInternal) DebugEventsButton()
     }
 }
 
