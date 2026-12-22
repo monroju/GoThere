@@ -374,6 +374,7 @@
         <item quantity="one">%1$s — %2$s · %3$d country</item>
         <item quantity="other">%1$s — %2$s · %3$d countries</item>
     </plurals>
+    <string name="paywall_prices_unavailable">Prices are loading from Google Play. If they don\'t appear, check your connection and try again.</string>
     <string name="paywall_renews">Renews automatically at %1$s%2$s until cancelled. Cancel anytime in Google Play › Payments &amp; subscriptions.</string>
     <string name="paywall_single_cta">%1$s — Unlock %2$s</string>
     <string name="paywall_subscribe_cta">Or subscribe — %1$s%2$s</string>
