@@ -84,7 +84,8 @@ object WizardRepository {
                     completed = false,
                     dueAt = dueAt,
                     countryId = countryId,
-                    links = links
+                    links = links,
+                    source = "wizard"
                 )
             }
     }

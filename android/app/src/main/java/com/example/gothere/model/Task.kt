@@ -13,5 +13,6 @@ data class Task(
     val cityName: String? = null,
     val countryId: String? = null,        // spain, portugal, mexico - defaults to spain for legacy
     val links: List<Link>? = null,        // serialized as [{label,url}]
-    val notes: String? = null             // user's personal notes on this task
+    val notes: String? = null,            // user's personal notes on this task
+    val source: String? = null            // "seed" or "wizard" for steps we wrote, null for the user's own
 )

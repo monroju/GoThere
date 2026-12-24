@@ -11,13 +11,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -39,12 +37,16 @@ fun PaywallDialog(
     val context = LocalContext.current
     val activity = context as? Activity
     var showReferral by remember { mutableStateOf(false) }
+    var showMore by remember { mutableStateOf(false) }
+    val ownedSKUs by purchaseManager.ownedSKUs.collectAsState()
+    val subscriptionStatus by purchaseManager.subscriptionStatus.collectAsState()
+    val buy: (String) -> Unit = { id -> activity?.let { purchaseManager.launchPurchaseFlow(it, id) } }
 
     val productDetails by purchaseManager.productDetails.collectAsState()
     
     val countryName = stringResource(
         when (countryId) {
-            "portugal", "mexico", "ireland", "italy", "germany", "poland",
+            "spain", "portugal", "mexico", "ireland", "italy", "germany", "poland",
             "argentina", "hungary", "uk_ancestry" -> countryNameRes(countryId)
             "all" -> R.string.paywall_all_countries
             else -> R.string.paywall_country
@@ -52,6 +54,7 @@ fun PaywallDialog(
     )
 
     val countryFlag = when (countryId) {
+        "spain" -> "🇪🇸"
         "portugal" -> "🇵🇹"
         "mexico" -> "🇲🇽"
         "ireland" -> "🇮🇪"
@@ -65,6 +68,7 @@ fun PaywallDialog(
     }
 
     val countryProductId = when (countryId) {
+        "spain" -> PurchaseManager.PRODUCT_SPAIN
         "portugal" -> PurchaseManager.PRODUCT_PORTUGAL
         "mexico" -> PurchaseManager.PRODUCT_MEXICO
         "ireland" -> PurchaseManager.PRODUCT_IRELAND
@@ -119,7 +123,7 @@ fun PaywallDialog(
         val source = com.example.gothere.util.Analytics.paywallSource
         com.example.gothere.util.Analytics.log(com.example.gothere.util.Analytics.PAYWALL_VIEWED, mapOf(
             "source" to source,
-            "variant" to "v1",
+            "variant" to "pack_first",
             "country_id" to countryId,
             "products_shown" to productDetails.keys.sorted(),
             "prices_loaded" to productDetails.isNotEmpty(),
@@ -202,7 +206,7 @@ fun PaywallDialog(
                 Spacer(modifier = Modifier.height(24.dp))
                 
                 // Features list
-                FeaturesList(countryName)
+                FeaturesList(isPlan = countryId in com.example.gothere.billing.MovePack.PAID_PLAN_COUNTRIES)
                 
                 Spacer(modifier = Modifier.height(24.dp))
                 
@@ -218,134 +222,70 @@ fun PaywallDialog(
                     }
                 }
 
-                // Single country purchase button
-                if (countryProductId != null && singlePrice != null) {
-                    Button(
-                        onClick = {
-                            activity?.let { act ->
-                                purchaseManager.launchPurchaseFlow(act, countryProductId)
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary
-                        )
-                    ) {
-                        Text(
-                            text = stringResource(R.string.paywall_single_cta, singlePrice, countryName),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
-                
-                // Region bundle button — contextual to the country being viewed.
-                // Hidden when the Play Console product isn't loaded yet (Item 13).
-                if (regionBundleAvailable && regionBundleProductId != null) {
-                    OutlinedButton(
-                        onClick = {
-                            activity?.let { act ->
-                                purchaseManager.launchPurchaseFlow(act, regionBundleProductId)
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Text(
-                            text = pluralRes(R.plurals.paywall_region_cta, regionBundleCount, regionBundlePrice, regionBundleLabel, regionBundleCount),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
-
-                // Lifetime All-Access (legacy all_countries SKU repositioned).
-                // The misleading "Save over 80%" copy was dropped — subscriptions and region
-                // bundles now exist so a single fixed percentage no longer makes sense.
-                if (bundlePrice != null) OutlinedButton(
-                    onClick = {
-                        activity?.let { act ->
-                            purchaseManager.launchPurchaseFlow(act, PurchaseManager.PRODUCT_ALL_COUNTRIES)
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    border = ButtonDefaults.outlinedButtonBorder.copy(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.primary,
-                                MaterialTheme.colorScheme.tertiary
-                            )
-                        )
+                // Order: the country pack, then All Access, then everything else on request.
+                val showPack = countryProductId != null && singlePrice != null &&
+                    countryProductId !in ownedSKUs && !subscriptionStatus.isActive
+                if (showPack && countryProductId != null && singlePrice != null) {
+                    BuyButton(
+                        text = stringResource(R.string.paywall_single_cta, singlePrice, countryName),
+                        primary = true,
+                        onClick = { buy(countryProductId) }
                     )
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Star,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = stringResource(R.string.paywall_lifetime_cta, bundlePrice),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = stringResource(R.string.paywall_lifetime_sub),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.tertiary
-                            )
-                        }
-                    }
+                    Text(
+                        text = stringResource(R.string.paywall_pack_note),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp)
+                    )
                 }
 
-                // All-Access subscription — surface the recommended plan price.
-                // Hidden when no Play Console subscription product is loaded.
                 if (preferredSubProductId != null) {
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    TextButton(
-                        onClick = {
-                            activity?.let { act ->
-                                purchaseManager.launchPurchaseFlow(act, preferredSubProductId)
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.paywall_subscribe_cta, subPrice, subPriceSuffix),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                    BuyButton(
+                        text = stringResource(R.string.paywall_all_access_cta, subPrice, subPriceSuffix),
+                        primary = !showPack,
+                        onClick = { buy(preferredSubProductId) }
+                    )
                     Text(
                         text = stringResource(R.string.paywall_renews, subPrice, subPriceSuffix),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp)
                     )
+                }
+
+                val hasMore = regionBundleAvailable || bundlePrice != null
+                // With nothing above it, the list below is the offer, so never hide it.
+                val moreOpen = showMore || (!showPack && preferredSubProductId == null)
+                if (hasMore && !moreOpen) {
+                    TextButton(onClick = { showMore = true }) {
+                        Text(stringResource(R.string.paywall_more_options))
+                    }
+                }
+                if (hasMore && moreOpen) {
+                    if (regionBundleAvailable && regionBundleProductId != null) {
+                        BuyButton(
+                            text = pluralRes(R.plurals.paywall_region_cta, regionBundleCount, regionBundlePrice, regionBundleLabel, regionBundleCount),
+                            primary = false,
+                            onClick = { buy(regionBundleProductId) }
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+                    if (bundlePrice != null) {
+                        BuyButton(
+                            text = stringResource(R.string.paywall_lifetime_cta, bundlePrice),
+                            primary = false,
+                            onClick = { buy(PurchaseManager.PRODUCT_ALL_COUNTRIES) }
+                        )
+                        Text(
+                            text = stringResource(R.string.paywall_lifetime_sub),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -380,8 +320,26 @@ fun PaywallDialog(
 }
 
 @Composable
-private fun FeaturesList(countryName: String) {
-    val features = listOf(
+private fun BuyButton(text: String, primary: Boolean, onClick: () -> Unit) {
+    // heightIn, not height: Spanish copy and large font sizes wrap to two lines.
+    val modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+    val shape = RoundedCornerShape(16.dp)
+    val label: @Composable () -> Unit = {
+        Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+    }
+    if (primary) Button(onClick = onClick, modifier = modifier, shape = shape) { label() }
+    else OutlinedButton(onClick = onClick, modifier = modifier, shape = shape) { label() }
+}
+
+@Composable
+private fun FeaturesList(isPlan: Boolean) {
+    // Spain's research step, comparison and guides are free, so its pack lists only what it adds.
+    val features = if (isPlan) listOf(
+        stringResource(R.string.paywall_plan_documents),
+        stringResource(R.string.paywall_plan_application),
+        stringResource(R.string.paywall_plan_arrival),
+        stringResource(R.string.paywall_plan_dates)
+    ) else listOf(
         stringResource(R.string.paywall_feat_tasks),
         stringResource(R.string.paywall_feat_tree),
         stringResource(R.string.paywall_feat_guides),
@@ -429,13 +387,14 @@ fun PaywallBanner(
 ) {
     val countryName = stringResource(
         when (countryId) {
-            "portugal", "mexico", "ireland", "italy", "germany", "poland",
+            "spain", "portugal", "mexico", "ireland", "italy", "germany", "poland",
             "argentina", "hungary", "uk_ancestry" -> countryNameRes(countryId)
             else -> R.string.paywall_country
         }
     )
 
     val countryFlag = when (countryId) {
+        "spain" -> "🇪🇸"
         "portugal" -> "🇵🇹"
         "mexico" -> "🇲🇽"
         "ireland" -> "🇮🇪"

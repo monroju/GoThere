@@ -377,7 +377,6 @@
     <string name="paywall_prices_unavailable">Prices are loading from Google Play. If they don\'t appear, check your connection and try again.</string>
     <string name="paywall_renews">Renews automatically at %1$s%2$s until cancelled. Cancel anytime in Google Play › Payments &amp; subscriptions.</string>
     <string name="paywall_single_cta">%1$s — Unlock %2$s</string>
-    <string name="paywall_subscribe_cta">Or subscribe — %1$s%2$s</string>
     <string name="paywall_subtitle">Get the complete %1$s relocation toolkit</string>
     <string name="paywall_unlock_country">Unlock %1$s</string>
     <string name="phase_application">Application</string>
@@ -742,4 +741,18 @@
     <string name="get_help_intro">Organizations that support people moving abroad. GoThere is not affiliated with them unless stated.</string>
     <string name="get_help_open_site">open website</string>
     <string name="redeem_code">Redeem a code</string>
+    <string name="paywall_pack_note">One payment. No subscription.</string>
+    <string name="paywall_all_access_cta">All Access, every country: %1$s%2$s</string>
+    <string name="paywall_more_options">More options</string>
+    <string name="paywall_plan_documents">Every document step, with official links</string>
+    <string name="paywall_plan_application">The visa application, step by step</string>
+    <string name="paywall_plan_arrival">Arrival and residency steps</string>
+    <string name="paywall_plan_dates">Target dates based on your move</string>
+    <plurals name="plan_locked_title">
+        <item quantity="one">%1$d more step in your plan</item>
+        <item quantity="other">%1$d more steps in your plan</item>
+    </plurals>
+    <string name="plan_locked_body">Research is free. The %1$s pack opens documents, application, arrival and residency.</string>
+    <string name="plan_locked_cta">See the full plan</string>
+    <string name="plan_locked_step">Part of the full plan</string>
 </resources>

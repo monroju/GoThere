@@ -3,6 +3,7 @@ package com.example.gothere.billing
 import android.content.Context
 import kotlin.math.ceil
 
+/** Portugal free for a week. Ended for new installs, kept for installs that already had it. */
 object FirstWeekTrialService {
     const val SAMPLE_COUNTRY_ID = "portugal"
     private const val PREFS = "first_week_trial"
@@ -16,10 +17,13 @@ object FirstWeekTrialService {
         }
     }
 
+    fun installedAt(context: Context): Long = context.applicationContext
+        .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .getLong(KEY_INSTALLED_AT, 0L)
+
     fun isActive(context: Context): Boolean {
-        val installed = context.applicationContext
-            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getLong(KEY_INSTALLED_AT, 0L)
+        if (!MovePack.isExistingInstall(context)) return false
+        val installed = installedAt(context)
         if (installed == 0L) return false
         return System.currentTimeMillis() - installed < TRIAL_DAYS_MS
     }

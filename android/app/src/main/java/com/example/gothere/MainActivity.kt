@@ -253,7 +253,9 @@ class MainActivity : AppCompatActivity() {
         // POST_NOTIFICATIONS will be requested separately via the notify-toggle UX).
         com.example.gothere.notify.FcmTopicManager.subscribeToUSPolicyAlertsIfNeeded(this)
 
-        // 7-day sampler: unlock one paid country (Portugal) for the first week post-install.
+        // Must run before the trial bootstrap: it reads the marker that call writes.
+        com.example.gothere.billing.MovePack.bootstrap(this)
+        // 7-day Portugal sampler: only still active on installs that already had it.
         com.example.gothere.billing.FirstWeekTrialService.bootstrap(this)
 
         setContent {
@@ -683,7 +685,14 @@ private fun AppNavHost(
         modifier = modifier
     ) {
         composable(Route.Tasks.route) {
-            TasksScreen(countryId = selectedCountryId, navController = navController)
+            TasksScreen(
+                countryId = selectedCountryId,
+                navController = navController,
+                onUnlockPlan = {
+                    com.example.gothere.util.Analytics.paywallSource = "locked_step"
+                    onRequestPaywall(selectedCountryId)
+                }
+            )
         }
         composable(Route.Calendar.route) { CalendarScreen() }
         composable(Route.Documents.route) { DocumentsScreen() }
@@ -731,7 +740,7 @@ private fun AppNavHost(
             AIAssistantScreen(
                 onRequestUpgrade = {
                     com.example.gothere.util.Analytics.paywallSource = "ai_limit"
-                    onRequestPaywall(selectedCountryId)
+                    onRequestPaywall("all") // only All Access lifts this limit, a country pack does not
                 }
             )
         }
@@ -740,14 +749,18 @@ private fun AppNavHost(
                 countryId = selectedCountryId,
                 onRequestUpgrade = {
                     com.example.gothere.util.Analytics.paywallSource = "document_scan_limit"
-                    onRequestPaywall(selectedCountryId)
+                    onRequestPaywall("all") // only All Access lifts this limit, a country pack does not
                 }
             )
         }
         composable(Route.VisaWizard.route) { backStackEntry ->
             VisaWizardScreen(
                 navController = navController,
-                countryId = backStackEntry.arguments?.getString("countryId") ?: selectedCountryId
+                countryId = backStackEntry.arguments?.getString("countryId") ?: selectedCountryId,
+                onOfferPlan = { id ->
+                    com.example.gothere.util.Analytics.paywallSource = "pathway_chosen"
+                    onRequestPaywall(id)
+                }
             )
         }
         composable(Route.CityMap.route) { backStackEntry ->
