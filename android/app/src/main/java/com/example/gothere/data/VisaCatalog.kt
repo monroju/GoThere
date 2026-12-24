@@ -20,7 +20,7 @@ object VisaCatalog {
             VisaCategory.PassiveIncome,
             "~€2,400/mo passive (4× IPREM)", "Up to 3 months (legal max)", "1yr → 2/2/5 renewals", "Not in Spain",
             "5 years", "10y (2y Latin Am/Sephardic)", "$153 consular fee (US) + lawyer optional",
-            listOf("No employer needed", "Family included with +75% per dependent", "Path to EU passport"),
+            listOf("No employer needed", "Family included (+100% IPREM, €600/mo, per dependent)", "Path to EU passport"),
             listOf("No work in Spain at all", "Renewal scrutinizes time outside Spain", "Costly health insurance required"),
             "https://www.exteriores.gob.es/Consulados/sanfrancisco/en/ServiciosConsulares/Paginas/Consular/Visado-de-residencia-no-lucrativa.aspx",
             "es_non_lucrative", monthlyIncomeEUR = 2400),
