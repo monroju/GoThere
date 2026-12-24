@@ -373,6 +373,7 @@
         <item quantity="one">%1$s · %2$s · %3$d país</item>
         <item quantity="other">%1$s · %2$s · %3$d países</item>
     </plurals>
+    <string name="paywall_prices_unavailable">Cargando los precios de Google Play. Si no aparecen, revisa tu conexión e inténtalo de nuevo.</string>
     <string name="paywall_renews">Se renueva automáticamente a %1$s%2$s hasta que la canceles. Cancela cuando quieras en Google Play › Pagos y suscripciones.</string>
     <string name="paywall_single_cta">%1$s · Desbloquea %2$s</string>
     <string name="paywall_subscribe_cta">O suscríbete · %1$s%2$s</string>

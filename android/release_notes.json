@@ -1,10 +1,10 @@
 {
   "_note": "Play release notes for the Android release workflow. Update versionCode and notes for every release, max 500 characters each.",
-  "versionCode": 47,
+  "versionCode": 48,
   "notes": {
-    "en-US": "Official source links checked and updated. Reliability fixes.",
-    "es-ES": "Enlaces a fuentes oficiales revisados y actualizados. Mejoras de estabilidad.",
-    "es-419": "Enlaces a fuentes oficiales revisados y actualizados. Mejoras de estabilidad.",
-    "es-US": "Enlaces a fuentes oficiales revisados y actualizados. Mejoras de estabilidad."
+    "en-US": "Fixed: country packs and All-Access plans now show their prices and can be bought. Reliability fixes.",
+    "es-ES": "Corregido: los packs de país y los planes All-Access ya muestran su precio y se pueden comprar. Mejoras de estabilidad.",
+    "es-419": "Corregido: los packs de país y los planes All-Access ya muestran su precio y se pueden comprar. Mejoras de estabilidad.",
+    "es-US": "Corregido: los packs de país y los planes All-Access ya muestran su precio y se pueden comprar. Mejoras de estabilidad."
   }
 }

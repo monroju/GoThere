@@ -11,6 +11,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * State machine for the all-access subscription introduced in the freemium pivot.
@@ -119,16 +120,35 @@ class PurchaseManager private constructor(private val appContext: Context) : Pur
         // Spain and Canada are always free.
         // Spain is GoThere's original launch destination.
         // Canada is free for the v1 launch of the Fast-Track Eligibility module to ride the Bill C-3 news cycle.
-        private val FREE_COUNTRIES = setOf("spain", "canada")
+        internal val FREE_COUNTRIES = setOf("spain", "canada")
 
         // SKU sets for fast type lookups in processPurchases.
-        private val LEGACY_INAPP_SKUS = setOf(
+        internal val LEGACY_INAPP_SKUS = setOf(
             PRODUCT_PORTUGAL, PRODUCT_MEXICO, PRODUCT_IRELAND, PRODUCT_ITALY,
             PRODUCT_GERMANY, PRODUCT_POLAND, PRODUCT_ARGENTINA, PRODUCT_HUNGARY,
             PRODUCT_UK_ANCESTRY, PRODUCT_ALL_COUNTRIES
         )
-        private val BUNDLE_INAPP_SKUS = setOf(PRODUCT_EUROPE_BUNDLE, PRODUCT_AMERICAS_BUNDLE)
-        private val SUBSCRIPTION_SKUS = setOf(PRODUCT_ALL_ACCESS_MONTHLY, PRODUCT_ALL_ACCESS_ANNUAL)
+        internal val BUNDLE_INAPP_SKUS = setOf(PRODUCT_EUROPE_BUNDLE, PRODUCT_AMERICAS_BUNDLE)
+        internal val SUBSCRIPTION_SKUS = setOf(PRODUCT_ALL_ACCESS_MONTHLY, PRODUCT_ALL_ACCESS_ANNUAL)
+
+        /** Countries each one-time product unlocks. */
+        internal val COUNTRIES_BY_SKU: Map<String, List<String>> = mapOf(
+            PRODUCT_PORTUGAL to listOf("portugal"),
+            PRODUCT_MEXICO to listOf("mexico"),
+            PRODUCT_IRELAND to listOf("ireland"),
+            PRODUCT_ITALY to listOf("italy"),
+            PRODUCT_GERMANY to listOf("germany"),
+            PRODUCT_POLAND to listOf("poland"),
+            PRODUCT_ARGENTINA to listOf("argentina"),
+            PRODUCT_HUNGARY to listOf("hungary"),
+            PRODUCT_UK_ANCESTRY to listOf("uk_ancestry"),
+            PRODUCT_ALL_COUNTRIES to ALL_PAID_COUNTRIES,
+            PRODUCT_EUROPE_BUNDLE to EUROPE_BUNDLE_COUNTRIES,
+            PRODUCT_AMERICAS_BUNDLE to AMERICAS_BUNDLE_COUNTRIES
+        )
+
+        /** Waits before retrying a failed product load. */
+        private val PRODUCT_RETRY_MS = longArrayOf(2_000L, 5_000L, 15_000L)
 
         @Volatile
         private var INSTANCE: PurchaseManager? = null
@@ -234,49 +254,31 @@ class PurchaseManager private constructor(private val appContext: Context) : Pur
         })
     }
 
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
     private fun queryProductDetails() {
-        // Legacy + bundle SKUs are INAPP; subscription SKUs are SUBS. Both are queried
-        // in one call — Play Billing handles mixed product types.
-        val productList = buildList {
-            (LEGACY_INAPP_SKUS + BUNDLE_INAPP_SKUS).forEach { sku ->
-                add(
-                    QueryProductDetailsParams.Product.newBuilder()
-                        .setProductId(sku)
-                        .setProductType(BillingClient.ProductType.INAPP)
-                        .build()
-                )
-            }
-            add(
-                QueryProductDetailsParams.Product.newBuilder()
-                    .setProductId(PRODUCT_RESIDENCY_PASS)
-                    .setProductType(BillingClient.ProductType.INAPP)
-                    .build()
-            )
-            (SUBSCRIPTION_SKUS + PRODUCT_SETTLED_ANNUAL).forEach { sku ->
-                add(
-                    QueryProductDetailsParams.Product.newBuilder()
-                        .setProductId(sku)
-                        .setProductType(BillingClient.ProductType.SUBS)
-                        .build()
-                )
-            }
-        }
+        BillingCatalog.productQueries().forEach { (type, params) -> queryProductDetails(type, params, attempt = 0) }
+    }
 
-        val params = QueryProductDetailsParams.newBuilder()
-            .setProductList(productList)
-            .build()
-
-        billingClient.queryProductDetailsAsync(params) { billingResult, queryProductDetailsResult ->
+    private fun queryProductDetails(type: String, params: QueryProductDetailsParams, attempt: Int) {
+        billingClient.queryProductDetailsAsync(params) { billingResult, result ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                // PBL 8 changed the callback's second arg from List<ProductDetails> to
-                // QueryProductDetailsResult (which also carries unfetched products).
-                val detailsMap = queryProductDetailsResult.productDetailsList.associateBy { it.productId }
-                _productDetails.value = detailsMap
-                if (BuildConfig.DEBUG) Log.d(TAG, "Product details loaded: ${detailsMap.keys}")
+                // The two product types arrive separately, so add to what is already loaded.
+                _productDetails.update { it + result.productDetailsList.associateBy { d -> d.productId } }
+                if (BuildConfig.DEBUG) Log.d(TAG, "Product details loaded ($type): ${result.productDetailsList.map { it.productId }}")
             } else {
-                if (BuildConfig.DEBUG) Log.e(TAG, "Failed to query product details: ${billingResult.debugMessage}")
+                if (BuildConfig.DEBUG) Log.e(TAG, "Failed to query $type product details: ${billingResult.debugMessage}")
+                PRODUCT_RETRY_MS.getOrNull(attempt)?.let { delay ->
+                    mainHandler.postDelayed({ queryProductDetails(type, params, attempt + 1) }, delay)
+                }
             }
         }
+    }
+
+    /** Paywall: load prices again if an earlier attempt failed. */
+    fun loadProductsIfNeeded() {
+        if (_productDetails.value.isNotEmpty()) return
+        if (_isConnected.value) queryProductDetails() else connectToPlayBilling()
     }
 
     /**
@@ -303,8 +305,9 @@ class PurchaseManager private constructor(private val appContext: Context) : Pur
                     if (BuildConfig.DEBUG) Log.e(TAG, "SUBS queryPurchases failed: ${subsResult.debugMessage}")
                 }
                 reconcileFromPurchases(
-                    inappPurchases = inappPurchases.orEmpty(),
-                    subsPurchases = subsPurchases.orEmpty(),
+                    // null = lookup failed, which must never look like "owns nothing".
+                    inappPurchases = inappPurchases.takeIf { inappResult.responseCode == BillingClient.BillingResponseCode.OK },
+                    subsPurchases = subsPurchases.takeIf { subsResult.responseCode == BillingClient.BillingResponseCode.OK },
                     fromQueryReconcile = true
                 )
             }
@@ -359,100 +362,49 @@ class PurchaseManager private constructor(private val appContext: Context) : Pur
      *   onPurchasesUpdated calls (which may legitimately contain INAPP only).
      */
     private fun reconcileFromPurchases(
-        inappPurchases: List<Purchase>,
-        subsPurchases: List<Purchase>,
+        inappPurchases: List<Purchase>?,
+        subsPurchases: List<Purchase>?,
         fromQueryReconcile: Boolean
     ) {
-        val unlockedCountries = FREE_COUNTRIES.toMutableSet()
-        val skus = mutableSetOf<String>()
-        var sawSubscription = false
+        fun owned(purchases: List<Purchase>?) =
+            purchases?.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
 
-        // INAPP — legacy packs + region bundles + all_countries lifetime.
-        for (purchase in inappPurchases) {
-            if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) continue
-            if (!purchase.isAcknowledged) acknowledgePurchase(purchase)
+        val inapp = owned(inappPurchases)
+        val subs = owned(subsPurchases)
+        (inapp.orEmpty() + subs.orEmpty()).filterNot { it.isAcknowledged }.forEach { acknowledgePurchase(it) }
+        // Write the iapPurchases/{purchaseToken} lookup so the Firebase IAP function
+        // can map Play RTDN events back to this Firebase user.
+        subs.orEmpty().filter { p -> p.products.any { it in SUBSCRIPTION_SKUS } }.forEach { writePurchaseLookup(it) }
 
-            purchase.products.forEach { productId ->
-                when (productId) {
-                    PRODUCT_PORTUGAL -> { unlockedCountries.add("portugal"); skus.add(productId) }
-                    PRODUCT_MEXICO -> { unlockedCountries.add("mexico"); skus.add(productId) }
-                    PRODUCT_IRELAND -> { unlockedCountries.add("ireland"); skus.add(productId) }
-                    PRODUCT_ITALY -> { unlockedCountries.add("italy"); skus.add(productId) }
-                    PRODUCT_GERMANY -> { unlockedCountries.add("germany"); skus.add(productId) }
-                    PRODUCT_POLAND -> { unlockedCountries.add("poland"); skus.add(productId) }
-                    PRODUCT_ARGENTINA -> { unlockedCountries.add("argentina"); skus.add(productId) }
-                    PRODUCT_HUNGARY -> { unlockedCountries.add("hungary"); skus.add(productId) }
-                    PRODUCT_UK_ANCESTRY -> { unlockedCountries.add("uk_ancestry"); skus.add(productId) }
-                    PRODUCT_ALL_COUNTRIES -> {
-                        unlockedCountries.addAll(ALL_PAID_COUNTRIES)
-                        skus.add(productId)
-                    }
-                    PRODUCT_EUROPE_BUNDLE -> {
-                        unlockedCountries.addAll(EUROPE_BUNDLE_COUNTRIES)
-                        skus.add(productId)
-                    }
-                    PRODUCT_AMERICAS_BUNDLE -> {
-                        unlockedCountries.addAll(AMERICAS_BUNDLE_COUNTRIES)
-                        skus.add(productId)
-                    }
-                    PRODUCT_RESIDENCY_PASS -> skus.add(productId)
-                }
-            }
+        // Play Billing exposes no expiry: a sub is Active (null expiry) while Play returns it.
+        val now = Entitlements.reconcile(
+            previous = Entitlements(_ownedSKUs.value, _subscriptionStatus.value),
+            inapp = inapp?.flatMap { it.products }?.toSet(),
+            subs = subs?.flatMap { it.products }?.toSet(),
+            complete = fromQueryReconcile
+        )
+        val lookupFailed = inapp == null || subs == null
+        val unlockedCountries = now.countries(_isLegacyPaidInstall.value)
+
+        _ownedSKUs.value = now.skus
+        _subscriptionStatus.value = now.subscription
+        if (lookupFailed) {
+            // Partial answer: only add locally, and leave the saved entitlements alone.
+            _purchasedCountries.value = _purchasedCountries.value + unlockedCountries
+        } else {
+            _purchasedCountries.value = unlockedCountries
+            savePurchasesToFirestore(unlockedCountries, now.skus, now.subscription)
         }
-
-        // SUBS — all-access subscription.
-        for (purchase in subsPurchases) {
-            if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) continue
-            if (!purchase.isAcknowledged) acknowledgePurchase(purchase)
-            // Settled annual is a SUBS product but must not flip the all-access state.
-            if (PRODUCT_SETTLED_ANNUAL in purchase.products) skus.add(PRODUCT_SETTLED_ANNUAL)
-            if (purchase.products.any { it in SUBSCRIPTION_SKUS }) {
-                sawSubscription = true
-                // Write the iapPurchases/{purchaseToken} lookup so the Firebase
-                // IAP function (Item 12) can map Play RTDN events back to this
-                // Firebase user on renewal / refund / expiration.
-                writePurchaseLookup(purchase)
-            }
-        }
-
-        // Subscription state machine.
-        // Play Billing client doesn't expose expiration timestamps — until Item 12
-        // wires server-side RTDN, we mark the sub Active with null expiration while
-        // it appears in queryPurchases, and Expired the first time a reconcile
-        // doesn't return it.
-        val newSubStatus: SubscriptionStatus = when {
-            sawSubscription -> SubscriptionStatus.Active(expiresAtSeconds = null)
-            fromQueryReconcile && _subscriptionStatus.value.isActive -> SubscriptionStatus.Expired
-            else -> _subscriptionStatus.value  // preserve when a non-reconcile call processed only INAPP
-        }
-
-        // hasAllAccess expansion — make purchasedCountries reflect everything the user
-        // can reach, so call sites that already gate on .contains(country) keep working.
-        val effectivelyAllAccess = newSubStatus.isActive ||
-            PRODUCT_ALL_COUNTRIES in skus ||
-            (PRODUCT_EUROPE_BUNDLE in skus && PRODUCT_AMERICAS_BUNDLE in skus)
-        if (effectivelyAllAccess || _isLegacyPaidInstall.value) {
-            unlockedCountries.addAll(ALL_PAID_COUNTRIES)
-        }
-
-        _purchasedCountries.value = unlockedCountries
-        _ownedSKUs.value = skus
-        _subscriptionStatus.value = newSubStatus
-
-        savePurchasesToFirestore(unlockedCountries, skus, newSubStatus)
 
         if (fromQueryReconcile && restoreRequested) {
             restoreRequested = false
-            val restored = skus + (inappPurchases + subsPurchases)
-                .filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
-                .flatMap { it.products }
-            restored.toSet().forEach { productId ->
+            (inapp.orEmpty() + subs.orEmpty()).flatMap { it.products }.toSet().forEach { productId ->
                 com.example.gothere.util.Analytics.log(com.example.gothere.util.Analytics.PURCHASE_RESTORED, mapOf("product_id" to productId))
             }
         }
 
         if (BuildConfig.DEBUG) {
-            Log.d(TAG, "Reconciled: countries=$unlockedCountries, skus=$skus, sub=$newSubStatus")
+            Log.d(TAG, "Reconciled: countries=$unlockedCountries, skus=${now.skus}, sub=${now.subscription}")
         }
     }
 

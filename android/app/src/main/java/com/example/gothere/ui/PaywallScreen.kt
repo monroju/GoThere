@@ -5,6 +5,8 @@ import com.example.gothere.R
 import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -109,6 +111,8 @@ fun PaywallDialog(
     val subPriceSuffix = stringResource(if (preferredSubProductId == PurchaseManager.PRODUCT_ALL_ACCESS_ANNUAL) R.string.paywall_per_year else R.string.paywall_per_month)
     val subPrice = preferredSubProductId?.let { purchaseManager.getFormattedPrice(it) } ?: ""
 
+    LaunchedEffect(Unit) { purchaseManager.loadProductsIfNeeded() }
+
     // 02-metrics.md: paywall_viewed with source + products, paywall_dismissed when closed without buying.
     DisposableEffect(Unit) {
         val openedAt = System.currentTimeMillis()
@@ -149,7 +153,7 @@ fun PaywallDialog(
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
         ) {
             Column(
-                modifier = Modifier.padding(24.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 // Close button
@@ -201,6 +205,18 @@ fun PaywallDialog(
                 
                 Spacer(modifier = Modifier.height(24.dp))
                 
+                if (productDetails.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.paywall_prices_unavailable),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    TextButton(onClick = { purchaseManager.loadProductsIfNeeded() }) {
+                        Text(stringResource(R.string.try_again))
+                    }
+                }
+
                 // Single country purchase button
                 if (countryProductId != null && singlePrice != null) {
                     Button(
