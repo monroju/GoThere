@@ -1,10 +1,10 @@
 {
   "_note": "Play release notes for the Android release workflow. Update versionCode and notes for every release, max 500 characters each.",
-  "versionCode": 48,
+  "versionCode": 49,
   "notes": {
-    "en-US": "Fixed: country packs and All-Access plans now show their prices and can be bought. Reliability fixes.",
-    "es-ES": "Corregido: los packs de país y los planes All-Access ya muestran su precio y se pueden comprar. Mejoras de estabilidad.",
-    "es-419": "Corregido: los packs de país y los planes All-Access ya muestran su precio y se pueden comprar. Mejoras de estabilidad.",
-    "es-US": "Corregido: los packs de país y los planes All-Access ya muestran su precio y se pueden comprar. Mejoras de estabilidad."
+    "en-US": "Spain updates: corrected the income needed for family members on the non-lucrative visa, and the driving steps for US license holders. The Add Task button is no longer hidden by the keyboard.",
+    "es-ES": "Novedades sobre España: corregidos los ingresos necesarios por familiar en el visado no lucrativo y los pasos para conducir con un permiso de EE. UU. El teclado ya no tapa el botón de añadir tarea.",
+    "es-419": "Novedades sobre España: corregidos los ingresos necesarios por familiar en el visado no lucrativo y los pasos para conducir con un permiso de EE. UU. El teclado ya no tapa el botón de añadir tarea.",
+    "es-US": "Novedades sobre España: corregidos los ingresos necesarios por familiar en el visado no lucrativo y los pasos para conducir con un permiso de EE. UU. El teclado ya no tapa el botón de añadir tarea."
   }
 }
