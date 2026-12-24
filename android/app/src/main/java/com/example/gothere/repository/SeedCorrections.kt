@@ -28,15 +28,23 @@ object SeedCorrections {
         )
     )
 
+    /** A second task whose title is fine but whose text left the exchange open. */
+    private const val OLD_LONG_TERM_DESCRIPTION =
+        "Confirm whether you must exchange, re-test, or obtain a Spanish license depending on your situation and bilateral agreements."
+    const val LONG_TERM_DESCRIPTION =
+        "A US license can't be exchanged in Spain, so staying long term means getting a Spanish one. If your license is from another country, check whether Spain has an exchange deal with it."
+
     private fun isOldLicense(countryId: String, title: String) =
         countryId == "spain" && title.trim() in oldLicenseTitles
 
     fun fix(task: Task): Task =
-        if (!isOldLicense(task.countryId ?: "spain", task.title)) task
+        if (task.description?.trim() == OLD_LONG_TERM_DESCRIPTION) task.copy(description = LONG_TERM_DESCRIPTION)
+        else if (!isOldLicense(task.countryId ?: "spain", task.title)) task
         else task.copy(title = LICENSE_TITLE, description = LICENSE_DESCRIPTION, links = licenseLinks)
 
     fun fix(task: DestinationTask): DestinationTask =
-        if (!isOldLicense(task.destinationId, task.title)) task
+        if (task.description?.trim() == OLD_LONG_TERM_DESCRIPTION) task.copy(description = LONG_TERM_DESCRIPTION)
+        else if (!isOldLicense(task.destinationId, task.title)) task
         else task.copy(title = LICENSE_TITLE, description = LICENSE_DESCRIPTION, links = licenseLinks)
 
     /** Current title for a saved one, so an import sees a corrected task as already there. */

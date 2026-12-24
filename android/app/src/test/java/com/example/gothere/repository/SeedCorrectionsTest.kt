@@ -38,6 +38,16 @@ class SeedCorrectionsTest {
     }
 
     @Test
+    fun longTermDrivingTextIsCorrected() {
+        val old = "Confirm whether you must exchange, re-test, or obtain a Spanish license depending on your situation and bilateral agreements."
+        val saved = Task(title = "Plan driving", description = old, countryId = "spain", notes = "my note")
+        assertEquals(saved.copy(description = SeedCorrections.LONG_TERM_DESCRIPTION), SeedCorrections.fix(saved))
+        val seed = File("src/main/assets/tasks_seed.json").readText()
+        assertTrue(seed.contains(SeedCorrections.LONG_TERM_DESCRIPTION))
+        assertFalse(seed.contains(old))
+    }
+
+    @Test
     fun otherTasksAreUntouched() {
         val own = Task(title = "Buy a car", countryId = "spain")
         assertEquals(own, SeedCorrections.fix(own))
