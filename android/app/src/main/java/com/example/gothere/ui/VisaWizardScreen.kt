@@ -510,6 +510,9 @@ private fun SummaryScreen(
                     onClick = onDone,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(stringResource(R.string.wiz_go_tasks)) }
+                if (PartnerCards.cardTask(tasks) != null) {
+                    InsurancePartnerCard(countryId, "wizard_done", Modifier.padding(top = 24.dp))
+                }
             }
         } else {
             // Preview state

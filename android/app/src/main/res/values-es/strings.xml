@@ -754,4 +754,7 @@
     <string name="plan_locked_body">La investigación es gratis. El paquete de %1$s abre documentos, solicitud, llegada y residencia.</string>
     <string name="plan_locked_cta">Ver el plan completo</string>
     <string name="plan_locked_step">Parte del plan completo</string>
+    <string name="partner_card_title">¿Necesitas seguro médico para tu visado?</string>
+    <string name="partner_card_body">Los requisitos cambian según el consulado, y algunos no aceptan copagos ni franquicias. Confirma la póliza con el tuyo antes de pagar.</string>
+    <string name="partner_card_cta">Ver planes de %1$s</string>
 </resources>
