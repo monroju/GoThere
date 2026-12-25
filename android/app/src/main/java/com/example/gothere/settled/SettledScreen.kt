@@ -27,6 +27,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,6 +35,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -217,24 +219,30 @@ private fun DeadlineCard(d: Deadline, paid: Boolean, highlighted: Boolean, onOpe
                         Text(stringResource(R.string.settled_open_passdgt))
                     }
                 }
-                PartnerCtaRow(d, R.string.settled_partner_cta, "timeline")
+                PartnerCtaRows(d, R.string.settled_partner_cta, "timeline")
                 Text(stringResource(R.string.settled_disclaimer), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
 
-/** Shows the first live partner for this rule once inside its CTA window. Hidden when none is live in the app feed. */
+/** Help (gestor/tax) CTA, then health insurance CTA, for one deadline. Each hides itself when not live. */
 @Composable
-private fun PartnerCtaRow(d: Deadline, label: Int, placement: String) {
+private fun PartnerCtaRows(d: Deadline, label: Int, placement: String) {
+    PartnerCtaRow(d, d.rule.partnerCta, label, placement, "help")
+    PartnerCtaRow(d, d.rule.insuranceCta, R.string.settled_insurance_cta, placement, "insurance")
+}
+
+/** Shows the first live partner for this CTA once inside its window. Hidden when none is live in the app feed. */
+@Composable
+private fun PartnerCtaRow(d: Deadline, cta: PartnerCta?, label: Int, placement: String, kind: String) {
     val context = LocalContext.current
-    val cta = d.rule.partnerCta ?: return
-    val inWindow = d.daysUntil == null || d.daysUntil <= cta.showFromDaysBefore || cta.showFromDaysBefore == 0
-    if (!inWindow) return
-    val hit = cta.partnerIds.firstNotNullOfOrNull { id -> PartnerLinks.urlForId(context, id, COUNTRY_ID)?.let { id to it } } ?: return
+    val hit = PartnerCtaPick.pick(cta, d.daysUntil) { id -> PartnerLinks.urlForId(context, id, COUNTRY_ID) } ?: return
+    val props = mapOf("partner" to hit.first, "rule_id" to d.rule.id, "placement" to placement, "kind" to kind)
+    LaunchedEffect(d.rule.id, hit.first, placement) { Analytics.log(Analytics.PARTNER_CTA_SHOWN, props) }
     Column(Modifier.padding(top = 6.dp)) {
         Button(onClick = {
-            Analytics.log(Analytics.PARTNER_CTA_CLICKED, mapOf("partner" to hit.first, "rule_id" to d.rule.id, "placement" to placement, "is_partner" to true))
+            Analytics.log(Analytics.PARTNER_CTA_CLICKED, props + ("is_partner" to true))
             openUrl(context, hit.second)
         }) { Text(stringResource(label)) }
         Text(stringResource(R.string.settled_partner_disclosure), style = MaterialTheme.typography.labelSmall)
@@ -264,6 +272,7 @@ private fun RenewalPack(p: SettledProfile, timeline: List<Deadline>, paid: Boole
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {
             if (renewal == null) { Text(stringResource(R.string.settled_renewal_need_expiry)); return@Column }
+            FundsLine(p)
             if (!paid) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { Analytics.paywallSource = "settled_renewal_pack"; onOpenPaywall() }) {
                     Icon(Icons.Filled.Lock, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
@@ -272,7 +281,27 @@ private fun RenewalPack(p: SettledProfile, timeline: List<Deadline>, paid: Boole
                 return@Column
             }
             Text(stringResource(R.string.settled_renewal_intro), style = MaterialTheme.typography.bodySmall)
-            renewal.rule.checklist.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp)) }
+            var ticked by remember { mutableStateOf(SettledStore.readyKeys(context)) }
+            val (ready, total) = SettledEngine.readiness(renewal.rule.id, renewal.rule.checklist, ticked)
+            Text(stringResource(R.string.settled_ready_count, ready, total), style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(top = 8.dp))
+            LinearProgressIndicator(progress = { if (total == 0) 0f else ready.toFloat() / total },
+                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+            renewal.rule.checklist.forEach { item ->
+                val key = SettledEngine.readinessKey(renewal.rule.id, item)
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable {
+                    val on = key !in ticked
+                    SettledStore.setReady(context, key, on)
+                    ticked = SettledStore.readyKeys(context)
+                    if (on) {
+                        val (r, t) = SettledEngine.readiness(renewal.rule.id, renewal.rule.checklist, ticked)
+                        Analytics.log(Analytics.RENEWAL_ITEM_READY, mapOf("permit_type" to p.permitType.name, "ready" to r, "total" to t))
+                    }
+                }) {
+                    Checkbox(checked = key in ticked, onCheckedChange = null)
+                    Text(item, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
             var added by remember { mutableStateOf(false) }
             val category = stringResource(R.string.settled_task_category)
             OutlinedButton(enabled = !added, modifier = Modifier.padding(top = 8.dp), onClick = {
@@ -283,8 +312,30 @@ private fun RenewalPack(p: SettledProfile, timeline: List<Deadline>, paid: Boole
                 }
                 scope.launch { if (TaskRepository().insertTasks(tasks).isSuccess) added = true }
             }) { Text(stringResource(if (added) R.string.settled_renewal_added else R.string.settled_renewal_add_tasks)) }
-            PartnerCtaRow(renewal, R.string.settled_renewal_help, "renewal_pack")
+            PartnerCtaRows(renewal, R.string.settled_renewal_help, "renewal_pack")
         }
+    }
+}
+
+/** Money the NLV / DNV renewal asks for, for this household. Free. Hidden for other permits. */
+@Composable
+private fun FundsLine(p: SettledProfile) {
+    val context = LocalContext.current
+    val f = SettledStore.rules(context).funds[p.permitType] ?: return
+    val need = SettledEngine.fundsNeeded(f, p.familyMembers)
+    val eur = java.text.NumberFormat.getCurrencyInstance().apply {
+        currency = java.util.Currency.getInstance("EUR")
+        maximumFractionDigits = if (need.annualEur % 1.0 == 0.0 && need.monthlyEur % 1.0 == 0.0) 0 else 2
+    }
+    Column(Modifier.padding(bottom = 8.dp)) {
+        Text(stringResource(R.string.settled_funds_title), style = MaterialTheme.typography.titleSmall)
+        val text = if (need.basis == "annual")
+            stringResource(R.string.settled_funds_annual, eur.format(need.annualEur), p.familyMembers)
+        else stringResource(R.string.settled_funds_monthly, eur.format(need.monthlyEur), eur.format(need.annualEur), p.familyMembers)
+        Text(text, style = MaterialTheme.typography.bodyMedium)
+        if (need.disputed) Text(stringResource(R.string.settled_funds_disputed), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton(onClick = { openUrl(context, f.sourceUrl) }) { Text(stringResource(R.string.settled_source)) }
     }
 }
 
@@ -409,6 +460,9 @@ fun SettledProfileForm(initial: SettledProfile?, onSaved: (SettledProfile) -> Un
     var age by remember { mutableStateOf(initial?.ageBracket ?: AgeBracket.UNDER_65) }
     var usTax by remember { mutableStateOf(initial?.usTaxpayer ?: true) }
     var beckham by remember { mutableStateOf(initial?.beckham ?: false) }
+    var fnmtExpiry by remember { mutableStateOf(initial?.fnmtExpiry) }
+    var fnmtKind by remember { mutableStateOf(initial?.fnmtKind ?: FnmtKind.UNKNOWN) }
+    var family by remember { mutableStateOf(initial?.familyMembers ?: 0) }
     var showError by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -438,13 +492,25 @@ fun SettledProfileForm(initial: SettledProfile?, onSaved: (SettledProfile) -> Un
         SwitchRow(R.string.settled_us_taxpayer, usTax) { usTax = it }
         if (permit == PermitType.DNV) SwitchRow(R.string.settled_beckham, beckham) { beckham = it }
 
+        Label(R.string.settled_family_members)
+        Chips(listOf(0 to R.string.settled_family_0, 1 to R.string.settled_family_1, 2 to R.string.settled_family_2,
+            3 to R.string.settled_family_3, 4 to R.string.settled_family_4plus), family.coerceAtMost(4)) { family = it }
+
+        DateField(R.string.settled_date_fnmt_expiry, fnmtExpiry) { fnmtExpiry = it }
+        if (fnmtExpiry != null) {
+            Label(R.string.settled_fnmt_kind)
+            Chips(listOf(FnmtKind.RSA to R.string.settled_fnmt_rsa, FnmtKind.ECC to R.string.settled_fnmt_ecc,
+                FnmtKind.UNKNOWN to R.string.settled_fnmt_unknown), fnmtKind) { fnmtKind = it }
+            Text(stringResource(R.string.settled_fnmt_hint), style = MaterialTheme.typography.bodySmall)
+        }
+
         if (showError) Text(stringResource(R.string.settled_need_arrival), color = MaterialTheme.colorScheme.error)
         Button(modifier = Modifier.fillMaxWidth(), onClick = {
             val a = arrival
             if (a == null) { showError = true; return@Button }
             onSaved(SettledProfile(permitType = permit, permitIssue = issue, permitExpiry = expiry, arrival = a, padron = padron,
                 socialSecurity = ss, nationality = nat, licenceCountry = lic, ageBracket = age, usTaxpayer = usTax,
-                beckham = beckham && permit == PermitType.DNV))
+                beckham = beckham && permit == PermitType.DNV, fnmtExpiry = fnmtExpiry, fnmtKind = fnmtKind, familyMembers = family))
         }) { Text(stringResource(if (initial == null) R.string.settled_save else R.string.settled_save_edit)) }
         onCancel?.let { TextButton(onClick = it) { Text(stringResource(R.string.cancel_settled)) } }
         Text(stringResource(R.string.settled_disclaimer), style = MaterialTheme.typography.labelSmall)
