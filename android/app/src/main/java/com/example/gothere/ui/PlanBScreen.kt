@@ -425,7 +425,7 @@ fun PlanBHomeCard(onClick: () -> Unit) {
 fun PlanBTrackDialog(chain: DescentChain, countryName: String, onDismiss: () -> Unit, onTracked: () -> Unit) {
     val context = LocalContext.current
     var ancestor by remember { mutableStateOf(chain.ancestorChoices.lastOrNull { it == PlanBRole.GRANDPARENT }
-        ?: chain.ancestorChoices.last()) }
+        ?: chain.ancestorChoices.lastOrNull() ?: PlanBRole.PARENT) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(countryName) },
