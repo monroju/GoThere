@@ -318,10 +318,8 @@ class MainActivity : AppCompatActivity() {
                         isDark = isDark,
                         onToggleTheme = { setAppearance(if (isDark) AppearancePrefs.LIGHT else AppearancePrefs.DARK) },
                         onAuthSuccess = {
-                            // Restore purchases after login, and attach the Firestore
-                            // entitlement listener (init only does it when already signed in).
+                            // PurchaseManager reloads access itself when the account changes.
                             purchaseManager.restorePurchases(userInitiated = false)
-                            purchaseManager.onSignedIn()
                         }
                     )
                 } else {
@@ -402,6 +400,7 @@ private fun MainAppContent(
     var deleteError by remember { mutableStateOf<String?>(null) }
 
     val reauthMsg = stringResource(R.string.reauth_body)
+    val deleteContext = LocalContext.current
 
     // Delete Account confirmation dialog
     if (showDeleteConfirm) {
@@ -420,7 +419,9 @@ private fun MainAppContent(
                         // fails and nothing is lost. Once the account is gone, the onUserDeleted
                         // Cloud Function removes users/{uid} with every subcollection and Storage files.
                         user?.delete()?.addOnCompleteListener { task ->
-                            if (!task.isSuccessful) {
+                            if (task.isSuccessful) {
+                                com.example.gothere.billing.LegacyEntitlementService.releaseClaim(deleteContext, user.uid)
+                            } else {
                                 deleteError = reauthMsg
                             }
                         }

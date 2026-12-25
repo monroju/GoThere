@@ -207,8 +207,8 @@ class PurchaseManager private constructor(private val appContext: Context) : Pur
     val promoAccessUntil: StateFlow<Double?> = _promoAccessUntil.asStateFlow()
 
     /**
-     * Pre-freemium paid install (see [LegacyEntitlementService]). Grant-only: set from the
-     * device install record or from `users/{uid}.legacyPaidInstall`, never cleared.
+     * Pre-freemium paid install (see [LegacyEntitlementService]), for the signed-in account
+     * only: from its claim on this phone or from `users/{uid}.legacyPaidInstall`.
      */
     private val _isLegacyPaidInstall = MutableStateFlow(false)
     val isLegacyPaidInstall: StateFlow<Boolean> = _isLegacyPaidInstall.asStateFlow()
@@ -216,6 +216,28 @@ class PurchaseManager private constructor(private val appContext: Context) : Pur
     // Declared before init: init attaches the listener, and a later initializer would reset it.
     private var firestoreListener: com.google.firebase.firestore.ListenerRegistration? = null
     private var firestoreListenerUid: String? = null
+    private var accountUid: String? = null
+
+    /**
+     * Access that belongs to an account must not follow the phone to the next one. Clears it,
+     * then reloads what the new account has from its claim, Play and Firestore.
+     */
+    private fun onAccountChanged(uid: String?) {
+        if (uid == accountUid) return
+        accountUid = uid
+        firestoreListener?.remove()
+        firestoreListener = null
+        firestoreListenerUid = null
+        _isLegacyPaidInstall.value = false
+        _promoAccessUntil.value = null
+        _subscriptionStatus.value = SubscriptionStatus.None
+        _ownedSKUs.value = emptySet()
+        _purchasedCountries.value = FREE_COUNTRIES
+        if (uid == null) return
+        if (LegacyEntitlementService.isGrantedTo(appContext, uid)) grantLegacy()
+        loadPurchasesFromFirestore()
+        if (_isConnected.value) queryPurchases()
+    }
 
     private fun grantLegacy() {
         if (!_isLegacyPaidInstall.value) {
@@ -232,9 +254,9 @@ class PurchaseManager private constructor(private val appContext: Context) : Pur
     }
 
     init {
-        if (LegacyEntitlementService.isLegacyPaidInstall(appContext)) grantLegacy()
+        onAccountChanged(auth.currentUser?.uid)
+        auth.addAuthStateListener { onAccountChanged(it.currentUser?.uid) }
         connectToPlayBilling()
-        loadPurchasesFromFirestore()
     }
 
     private fun connectToPlayBilling() {
@@ -622,12 +644,6 @@ class PurchaseManager private constructor(private val appContext: Context) : Pur
             }
     }
 
-    /** Call after sign-in: init only attaches the entitlement listener when a user
-     *  was already signed in at launch, so a fresh sign-in never saw Firestore grants. */
-    fun onSignedIn() {
-        loadPurchasesFromFirestore()
-    }
-
     /** Plain-language reason for All Access, shown in Settings. Null when not all-access. */
     @androidx.annotation.StringRes
     fun accessReason(): Int? {
@@ -678,7 +694,6 @@ class PurchaseManager private constructor(private val appContext: Context) : Pur
                     }
                 }
                 if (data["legacyPaidInstall"] == true) {
-                    LegacyEntitlementService.markGranted(appContext)
                     grantLegacy()
                 }
                 if (BuildConfig.DEBUG) Log.d(TAG, "Loaded from Firestore: $data")
