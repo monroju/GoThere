@@ -19,9 +19,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.background
@@ -335,24 +338,27 @@ fun TasksScreen(
     if (showAddTask) {
         ModalBottomSheet(
             onDismissRequest = { showAddTask = false },
-            sheetState = rememberModalBottomSheetState()
+            // The fields scroll and the button stays pinned, so the keyboard never covers Add Task.
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Text(stringResource(R.string.tasks_new_task), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                OutlinedTextField(value = newTaskTitle, onValueChange = { newTaskTitle = it },
-                    label = { Text(stringResource(R.string.tasks_task_title)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                Text(stringResource(R.string.tasks_phase), style = MaterialTheme.typography.labelLarge)
-                val phases = listOf("Phase 1: Research & Planning", "Phase 2: Documentation",
-                    "Phase 3: Application", "Phase 4: Arrival & Setup", "Phase 5: Residency Follow-up")
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    phases.forEach { phase ->
-                        FilterChip(selected = newTaskCategory == phase, onClick = { newTaskCategory = phase },
-                            label = { Text(localizedPhaseTitle(phase)) }, colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary))
+            Column(modifier = Modifier.imePadding().padding(horizontal = 24.dp)) {
+                Column(
+                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Text(stringResource(R.string.tasks_new_task), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(value = newTaskTitle, onValueChange = { newTaskTitle = it },
+                        label = { Text(stringResource(R.string.tasks_task_title)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    Text(stringResource(R.string.tasks_phase), style = MaterialTheme.typography.labelLarge)
+                    val phases = listOf("Phase 1: Research & Planning", "Phase 2: Documentation",
+                        "Phase 3: Application", "Phase 4: Arrival & Setup", "Phase 5: Residency Follow-up")
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        phases.forEach { phase ->
+                            FilterChip(selected = newTaskCategory == phase, onClick = { newTaskCategory = phase },
+                                label = { Text(localizedPhaseTitle(phase)) }, colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary))
+                        }
                     }
                 }
                 Button(onClick = {
@@ -362,7 +368,7 @@ fun TasksScreen(
                             newTaskTitle = ""; showAddTask = false
                         }
                     }
-                }, modifier = Modifier.fillMaxWidth(), enabled = newTaskTitle.isNotBlank()) { Text(stringResource(R.string.tasks_add_task)) }
+                }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp), enabled = newTaskTitle.isNotBlank()) { Text(stringResource(R.string.tasks_add_task)) }
             }
         }
     }

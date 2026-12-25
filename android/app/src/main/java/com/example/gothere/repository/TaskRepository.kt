@@ -132,18 +132,20 @@ class TaskRepository {
 
                     val notes = doc.getString("notes")
 
-                    Task(
-                        id = doc.id,
-                        title = title,
-                        description = description,
-                        category = category,
-                        completed = completed,
-                        dueAt = dueAt,
-                        createdAt = createdAt,
-                        countryId = countryId,
-                        links = links,
-                        notes = notes,
-                        source = doc.getString("source") ?: if (doc.getString("seedKey").isNullOrBlank()) null else "seed"
+                    SeedCorrections.fix(
+                        Task(
+                            id = doc.id,
+                            title = title,
+                            description = description,
+                            category = category,
+                            completed = completed,
+                            dueAt = dueAt,
+                            createdAt = createdAt,
+                            countryId = countryId,
+                            links = links,
+                            notes = notes,
+                            source = doc.getString("source") ?: if (doc.getString("seedKey").isNullOrBlank()) null else "seed"
+                        )
                     )
                 } catch (t: Throwable) {
                     Log.e("TaskRepository", "Failed mapping task doc id=${doc.id}", t)
@@ -279,11 +281,11 @@ class TaskRepository {
             val existingDocs = colFor(uid).get().await().documents
             val existingKeys = existingDocs.mapNotNull { d ->
                 val seedKey = d.getString("seedKey")?.trim()
-                if (!seedKey.isNullOrBlank()) return@mapNotNull seedKey
+                if (!seedKey.isNullOrBlank()) return@mapNotNull SeedCorrections.currentKey(seedKey)
                 val t = d.getString("title")?.trim()
                 val c = d.getString("category")?.trim()
                 val country = d.getString("countryId")?.trim() ?: "spain"
-                if (!t.isNullOrBlank()) keyOf(t, c ?: "General", country) else null
+                if (!t.isNullOrBlank()) keyOf(SeedCorrections.currentTitle(country, t), c ?: "General", country) else null
             }.toHashSet()
 
             var added = 0
@@ -535,10 +537,10 @@ class TaskRepository {
                 if (docCountry != countryId) return@mapNotNull null
                 
                 val seedKey = d.getString("seedKey")?.trim()
-                if (!seedKey.isNullOrBlank()) return@mapNotNull seedKey
+                if (!seedKey.isNullOrBlank()) return@mapNotNull SeedCorrections.currentKey(seedKey)
                 val t = d.getString("title")?.trim()
                 val c = d.getString("category")?.trim()
-                if (!t.isNullOrBlank()) keyOf(t, c ?: "General") else null
+                if (!t.isNullOrBlank()) keyOf(SeedCorrections.currentTitle(countryId, t), c ?: "General") else null
             }.toHashSet()
 
             var added = 0

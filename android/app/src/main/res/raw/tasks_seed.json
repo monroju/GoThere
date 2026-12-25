@@ -282,11 +282,12 @@
     "completed": false
   },
   {
-    "title": "Exchange US driver's license for Spanish one (if applicable, within 6 months)",
+    "title": "Get a Spanish driver's license (a US one can't be exchanged)",
+    "description": "Spain has no license exchange deal with the US or any US state. Your US license is only valid for 6 months after you become a resident. To keep driving after that, you need the medical check, the theory exam and the practical test, so start early.",
     "category": "Phase 4: Arrival & Settling In Spain",
     "completed": false,
     "links": [
-      { "label": "DGT License Exchange", "url": "https://sede.dgt.gob.es/es/permisos-de-conducir/canjes-de-permisos/canjes-de-permisos-extranjeros" }
+      { "label": "DGT: Driving with a foreign license", "url": "https://www.dgt.es/nuestros-servicios/permisos-de-conducir/permisos-extranjeros-y-de-fuerzas-y-cuerpos-de-seguridad/conducir-con-un-permiso-extranjero/" }
     ]
   }
 ]
