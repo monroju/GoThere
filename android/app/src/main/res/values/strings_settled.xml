@@ -78,6 +78,7 @@
     <string name="settled_open_tracker">Open days tracker</string>
     <string name="settled_partner_cta">Get help with this</string>
     <string name="settled_partner_disclosure">Partner link: GoThere may earn a commission at no extra cost to you.</string>
+    <string name="settled_insurance_cta">Compare health insurance</string>
 
     <!-- Renewal pack -->
     <string name="settled_renewal_intro">What you need for your renewal. Add it to your task list to tick things off.</string>

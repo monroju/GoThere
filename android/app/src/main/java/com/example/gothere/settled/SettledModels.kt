@@ -81,6 +81,8 @@ data class SettledRule(
     val disputed: Boolean,
     val variesByRegion: Boolean,
     val partnerCta: PartnerCta?,
+    /** Health insurance partners, shown next to residency renewals. */
+    val insuranceCta: PartnerCta? = null,
     /** Optional in-app link, e.g. "passdgt" or "days_tracker". */
     val action: String?,
 )

@@ -159,9 +159,10 @@ object SettledEngine {
             beckham = if (a.has("beckham")) a.getBoolean("beckham") else null,
             requiresAnchors = a.optJSONArray("requires_anchors")?.strings()?.toSet() ?: emptySet(),
         )
-        val cta = r.optJSONObject("partner_cta")?.let {
+        fun ctaOf(key: String) = r.optJSONObject(key)?.let {
             PartnerCta(it.getJSONArray("partner_ids").strings(), it.getInt("show_from_days_before"))
         }
+        val cta = ctaOf("partner_cta")
         return SettledRule(
             id = r.getString("id"),
             country = r.optString("country", defaultCountry),
@@ -180,6 +181,7 @@ object SettledEngine {
             disputed = r.optBoolean("disputed"),
             variesByRegion = r.optBoolean("varies_by_region"),
             partnerCta = cta,
+            insuranceCta = ctaOf("insurance_cta"),
             action = r.optString("action").ifBlank { null },
         )
     }
