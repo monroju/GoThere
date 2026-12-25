@@ -60,7 +60,12 @@ object Analytics {
     const val SETTLED_MODE_ENTERED = "settled_mode_entered"         // permit_type, source
     const val DEADLINE_REMINDER_OPENED = "deadline_reminder_opened" // rule_id, days_before
     const val RENEWAL_PACK_OPENED = "renewal_pack_opened"           // permit_type, locked
-    const val PARTNER_CTA_CLICKED = "partner_cta_clicked"           // partner, rule_id, placement, is_partner
+    const val RENEWAL_ITEM_READY = "renewal_item_ready"             // permit_type, ready, total
+    const val REVIEW_COMPLETED = "review_completed"                 // season, score, gaps, locked
+    const val LETTER_DEADLINE_ADDED = "letter_deadline_added"       // category, days_until
+    const val LETTER_DEADLINE_REMOVED = "letter_deadline_removed"
+    const val PARTNER_CTA_CLICKED = "partner_cta_clicked"           // partner, rule_id, placement, is_partner, kind
+    const val PARTNER_CTA_SHOWN = "partner_cta_shown"               // partner, rule_id, placement, kind
     const val DAYS_TRACKER_TRIP_ADDED = "days_tracker_trip_added"   // open_trip
     const val LOCALISTA_CARD_CLICKED = "localista_card_clicked"     // placement
 

@@ -36,7 +36,12 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.gothere.BuildConfig
+import com.example.gothere.ai.DocDeadline
 import com.example.gothere.ai.DocumentAnalysis
+import com.example.gothere.settled.SettledEngine
+import com.example.gothere.settled.SettledFlag
+import com.example.gothere.settled.SettledStore
+import com.example.gothere.util.Analytics
 import com.example.gothere.viewmodel.DocumentScanViewModel
 import java.io.File
 
@@ -227,7 +232,7 @@ private fun DocumentResultCard(a: DocumentAnalysis) {
                 if (a.deadlines.isEmpty()) {
                     Text(stringResource(R.string.scan_no_deadline), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    a.deadlines.forEach { DeadlineCard(it.dateAsWritten, it.action, it.sourceQuote) }
+                    a.deadlines.forEach { DeadlineCard(it.dateAsWritten, it.action, it.sourceQuote) { AddToSettledButton(it, a) } }
                 }
 
                 a.summary?.takeIf { it.isNotEmpty() }?.let { TintedSection(stringResource(R.string.scan_what_says), it) }
@@ -261,7 +266,7 @@ private fun ConfidenceBadge(confidence: String) {
 }
 
 @Composable
-private fun DeadlineCard(dateAsWritten: String, action: String, sourceQuote: String) {
+private fun DeadlineCard(dateAsWritten: String, action: String, sourceQuote: String, extra: @Composable () -> Unit = {}) {
     val orange = Color(0xFFF59E0B)
     Column(
         modifier = Modifier
@@ -282,7 +287,27 @@ private fun DeadlineCard(dateAsWritten: String, action: String, sourceQuote: Str
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        extra()
     }
+}
+
+/**
+ * "Add to my Settled timeline" for one scanned deadline. Shown only when Settled mode is on, a
+ * profile exists and the deadline has a real future date. The letter stays on this device.
+ */
+@Composable
+private fun AddToSettledButton(d: DocDeadline, a: DocumentAnalysis) {
+    val context = LocalContext.current
+    if (!SettledFlag.isOnCached(context) || SettledStore.profile(context) == null) return
+    val today = remember { java.time.LocalDate.now() }
+    val letter = remember(d) { SettledEngine.letterFrom(d.dateIso, d.action, d.sourceQuote, a.sender, today) } ?: return
+    var added by remember(letter.id) { mutableStateOf(SettledStore.letters(context).any { it.id == letter.id }) }
+    OutlinedButton(enabled = !added, onClick = {
+        SettledStore.addLetter(context, letter)
+        Analytics.log(Analytics.LETTER_DEADLINE_ADDED, mapOf("category" to (a.category ?: "other"),
+            "days_until" to java.time.temporal.ChronoUnit.DAYS.between(today, letter.date)))
+        added = true
+    }) { Text(stringResource(if (added) R.string.scan_added_to_settled else R.string.scan_add_to_settled)) }
 }
 
 @Composable

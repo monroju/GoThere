@@ -30,6 +30,36 @@
     <string name="settled_date_permit_expiry">TIE / permit expiry date (optional)</string>
     <string name="settled_date_padron">Padrón registration date (optional)</string>
     <string name="settled_date_social_security">Social Security registration date (optional)</string>
+    <string name="settled_date_fnmt_expiry">Digital certificate (FNMT) expiry date (optional)</string>
+    <string name="settled_fnmt_kind">Certificate type</string>
+    <string name="settled_fnmt_rsa">RSA</string>
+    <string name="settled_fnmt_ecc">ECC</string>
+    <string name="settled_fnmt_unknown">Not sure</string>
+    <string name="settled_fnmt_hint">Your browser shows the type in the certificate details. Certificates issued before 2026 are RSA. Kept on this phone only.</string>
+    <string name="settled_family_members">Family members moving with you</string>
+    <string name="settled_family_0">None</string>
+    <string name="settled_family_1">1</string>
+    <string name="settled_family_2">2</string>
+    <string name="settled_family_3">3</string>
+    <string name="settled_family_4plus">4 or more</string>
+    <string name="settled_funds_title">Money you need to show</string>
+    <string name="settled_funds_monthly">At least %1$s a month (%2$s a year) for you and %3$d family members.</string>
+    <string name="settled_funds_annual">At least %1$s a year for you and %2$d family members.</string>
+    <string name="settled_funds_disputed">The rule is a percentage of the minimum wage. Offices differ on whether they check it per month or per year, so ask yours before you apply.</string>
+    <string name="settled_ready_count">%1$d of %2$d ready</string>
+    <string name="settled_section_review">Quarterly check-up</string>
+    <string name="settled_review_intro">A few quick questions to catch problems before they become deadlines. Your answers stay on this phone.</string>
+    <string name="settled_review_yes">Yes</string>
+    <string name="settled_review_no">No</string>
+    <string name="settled_review_score">%1$d of %2$d in order</string>
+    <string name="settled_review_all_good">All in order. See you next quarter.</string>
+    <string name="settled_review_gaps">To sort out</string>
+    <string name="settled_review_more">%d more with GoThere Settled</string>
+    <string name="settled_letter_badge">From a letter you scanned</string>
+    <string name="settled_letter_sender">From: %1$s</string>
+    <string name="settled_letter_quote_label">What the letter says</string>
+    <string name="settled_letter_note">Added from your scan. Check the letter itself before you act: GoThere does not verify it. Kept on this phone only.</string>
+    <string name="settled_letter_remove">Remove</string>
     <string name="settled_date_not_set">Not set</string>
     <string name="settled_nationality">Nationality</string>
     <string name="settled_nat_us">US</string>
@@ -78,6 +108,7 @@
     <string name="settled_open_tracker">Open days tracker</string>
     <string name="settled_partner_cta">Get help with this</string>
     <string name="settled_partner_disclosure">Partner link: GoThere may earn a commission at no extra cost to you.</string>
+    <string name="settled_insurance_cta">Compare health insurance</string>
 
     <!-- Renewal pack -->
     <string name="settled_renewal_intro">What you need for your renewal. Add it to your task list to tick things off.</string>

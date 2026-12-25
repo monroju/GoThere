@@ -31,6 +31,36 @@
     <string name="settled_date_permit_expiry">Fecha de caducidad del TIE / permiso (opcional)</string>
     <string name="settled_date_padron">Fecha de empadronamiento (opcional)</string>
     <string name="settled_date_social_security">Fecha de alta en la Seguridad Social (opcional)</string>
+    <string name="settled_date_fnmt_expiry">Fecha de caducidad del certificado digital (FNMT) (opcional)</string>
+    <string name="settled_fnmt_kind">Tipo de certificado</string>
+    <string name="settled_fnmt_rsa">RSA</string>
+    <string name="settled_fnmt_ecc">ECC</string>
+    <string name="settled_fnmt_unknown">No lo sé</string>
+    <string name="settled_fnmt_hint">Tu navegador muestra el tipo en los detalles del certificado. Los certificados emitidos antes de 2026 son RSA. Solo se guarda en este teléfono.</string>
+    <string name="settled_family_members">Familiares que se mudan contigo</string>
+    <string name="settled_family_0">Ninguno</string>
+    <string name="settled_family_1">1</string>
+    <string name="settled_family_2">2</string>
+    <string name="settled_family_3">3</string>
+    <string name="settled_family_4plus">4 o más</string>
+    <string name="settled_funds_title">Dinero que tienes que acreditar</string>
+    <string name="settled_funds_monthly">Al menos %1$s al mes (%2$s al año) para ti y %3$d familiares.</string>
+    <string name="settled_funds_annual">Al menos %1$s al año para ti y %2$d familiares.</string>
+    <string name="settled_funds_disputed">La norma es un porcentaje del salario mínimo. Las oficinas no coinciden en si lo comprueban por mes o por año, así que pregunta en la tuya antes de solicitar.</string>
+    <string name="settled_ready_count">%1$d de %2$d listos</string>
+    <string name="settled_section_review">Revisión trimestral</string>
+    <string name="settled_review_intro">Unas preguntas rápidas para detectar problemas antes de que se conviertan en plazos. Tus respuestas se quedan en este teléfono.</string>
+    <string name="settled_review_yes">Sí</string>
+    <string name="settled_review_no">No</string>
+    <string name="settled_review_score">%1$d de %2$d en orden</string>
+    <string name="settled_review_all_good">Todo en orden. Hasta el próximo trimestre.</string>
+    <string name="settled_review_gaps">Por resolver</string>
+    <string name="settled_review_more">%d más con GoThere Settled</string>
+    <string name="settled_letter_badge">De una carta que escaneaste</string>
+    <string name="settled_letter_sender">De: %1$s</string>
+    <string name="settled_letter_quote_label">Lo que dice la carta</string>
+    <string name="settled_letter_note">Añadido desde tu escaneo. Revisa la propia carta antes de actuar: GoThere no la verifica. Solo se guarda en este teléfono.</string>
+    <string name="settled_letter_remove">Quitar</string>
     <string name="settled_date_not_set">Sin fecha</string>
     <string name="settled_nationality">Nacionalidad</string>
     <string name="settled_nat_us">EE. UU.</string>
@@ -81,6 +111,7 @@
     <string name="settled_open_tracker">Abrir el contador de días</string>
     <string name="settled_partner_cta">Pide ayuda con esto</string>
     <string name="settled_partner_disclosure">Enlace de un socio: GoThere puede recibir una comisión sin coste extra para ti.</string>
+    <string name="settled_insurance_cta">Compara seguros médicos</string>
 
     <!-- Renewal pack -->
     <string name="settled_renewal_intro">Lo que necesitas para tu renovación. Añádelo a tu lista de tareas para irlo marcando.</string>
