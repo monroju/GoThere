@@ -18,7 +18,7 @@ object MovePack {
      * new phone never takes it away.
      * ⚠️ Must not be EARLIER than the day this version reaches everyone. Review it at release.
      */
-    const val ACCOUNT_CUTOFF_MS = 1_799_971_200_000L
+    const val ACCOUNT_CUTOFF_MS = 1_798_156_800_000L // TEST BUILD ONLY (2026-12-25), never merge or promote
 
     private const val PREFS = "move_pack"
     private const val KEY_EXISTING_INSTALL = "existing_install"
