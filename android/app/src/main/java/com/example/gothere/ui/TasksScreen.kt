@@ -574,6 +574,7 @@ fun TasksScreen(
                 // --- Task list ---
                 val lockedCount = filteredItems.count { MovePack.isLocked(it, hasFullPlan) }
                 val firstLocked = sections.firstOrNull { s -> s.tasks.any { MovePack.isLocked(it, hasFullPlan) } }
+                val partnerTask = PartnerCards.cardTask(sections.flatMap { it.tasks })
                 sections.forEach { section ->
                     item(key = "header_${countryId}_${section.phase}") {
                         PhaseHeader(section.phase ?: stringResource(R.string.phase_other_tasks))
@@ -596,6 +597,10 @@ fun TasksScreen(
                                 handleTaskLink(context, navController, countryId, url)
                             }
                         )
+                        if (task === partnerTask) {
+                            InsurancePartnerCard(countryId, PartnerCards.placement(task, System.currentTimeMillis()),
+                                Modifier.padding(top = 8.dp))
+                        }
                     }
                 }
             }

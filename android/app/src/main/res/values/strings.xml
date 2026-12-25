@@ -755,4 +755,7 @@
     <string name="plan_locked_body">Research is free. The %1$s pack opens documents, application, arrival and residency.</string>
     <string name="plan_locked_cta">See the full plan</string>
     <string name="plan_locked_step">Part of the full plan</string>
+    <string name="partner_card_title">Need health insurance for your visa?</string>
+    <string name="partner_card_body">Rules differ by consulate, and some refuse copays or deductibles. Check the policy with yours before you pay.</string>
+    <string name="partner_card_cta">See %1$s plans</string>
 </resources>
