@@ -30,6 +30,12 @@
     <string name="settled_date_permit_expiry">TIE / permit expiry date (optional)</string>
     <string name="settled_date_padron">Padrón registration date (optional)</string>
     <string name="settled_date_social_security">Social Security registration date (optional)</string>
+    <string name="settled_date_fnmt_expiry">Digital certificate (FNMT) expiry date (optional)</string>
+    <string name="settled_fnmt_kind">Certificate type</string>
+    <string name="settled_fnmt_rsa">RSA</string>
+    <string name="settled_fnmt_ecc">ECC</string>
+    <string name="settled_fnmt_unknown">Not sure</string>
+    <string name="settled_fnmt_hint">Your browser shows the type in the certificate details. Certificates issued before 2026 are RSA. Kept on this phone only.</string>
     <string name="settled_date_not_set">Not set</string>
     <string name="settled_nationality">Nationality</string>
     <string name="settled_nat_us">US</string>
@@ -78,6 +84,7 @@
     <string name="settled_open_tracker">Open days tracker</string>
     <string name="settled_partner_cta">Get help with this</string>
     <string name="settled_partner_disclosure">Partner link: GoThere may earn a commission at no extra cost to you.</string>
+    <string name="settled_insurance_cta">Compare health insurance</string>
 
     <!-- Renewal pack -->
     <string name="settled_renewal_intro">What you need for your renewal. Add it to your task list to tick things off.</string>

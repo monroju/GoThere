@@ -32,6 +32,7 @@ object SettledEngine {
         p.permitExpiry?.let { out["permit_expiry"] = it }
         p.padron?.let { out["padron"] = it }
         p.socialSecurity?.let { out["social_security"] = it }
+        p.fnmtExpiry?.let { out["fnmt_expiry"] = it }
         // Licence clock runs from becoming a resident (DGT: "desde que hayas adquirido la
         // residencia normal", UK page also "fecha de entrada"). We use the earliest date we
         // know so the reminder is never late. Padrón is not a residency date.
@@ -48,6 +49,7 @@ object SettledEngine {
         if (a.ageBrackets != null && p.ageBracket !in a.ageBrackets) return false
         if (a.usTaxpayer != null && p.usTaxpayer != a.usTaxpayer) return false
         if (a.beckham != null && p.beckham != a.beckham) return false
+        if (a.fnmtKinds != null && p.fnmtKind !in a.fnmtKinds) return false
         if (!anchors.keys.containsAll(a.requiresAnchors)) return false
         return true
     }
@@ -59,7 +61,8 @@ object SettledEngine {
             val thisYear = clampedDate(today.year, trigger.month, trigger.day)
             if (thisYear >= today) thisYear else clampedDate(today.year + 1, trigger.month, trigger.day)
         }
-        is Trigger.Anchor -> anchors[trigger.anchor]?.let { base ->
+        is Trigger.Anchor -> anchors[trigger.anchor]?.let { raw ->
+            val base = trigger.notAfter?.let { cap -> minOf(raw, cap) } ?: raw
             fun occurrence(k: Int): LocalDate {
                 var d = base.plusMonths((trigger.years * 12 + trigger.months + k * trigger.repeatMonths).toLong())
                     .plusDays(trigger.days.toLong())
@@ -93,6 +96,9 @@ object SettledEngine {
             }
             .sortedWith(compareBy<Deadline> { it.date == null }.thenBy { it.date }.thenBy { it.rule.id })
     }
+
+    /** Rows that may go to the Localista bridge doc: Digital ID rows stay on the device. */
+    fun bridgeRows(timeline: List<Deadline>): List<Deadline> = timeline.filter { it.rule.category != Category.DIGITAL_ID }
 
     /** Upcoming dated items, soonest first; used for the Localista bridge doc. */
     fun nextDeadlines(timeline: List<Deadline>, n: Int = 3): List<Deadline> =
@@ -144,6 +150,7 @@ object SettledEngine {
                 anchor = tr.getString("anchor"),
                 years = tr.optInt("years"), months = tr.optInt("months"), days = tr.optInt("days"),
                 repeatMonths = tr.optInt("repeat_months"), alignYearEnd = tr.optBoolean("align_year_end"),
+                notAfter = tr.optString("not_after").ifBlank { null }?.let(LocalDate::parse),
             )
             "annual" -> Trigger.Annual(tr.getInt("month"), tr.getInt("day"))
             "info" -> Trigger.Info
@@ -158,10 +165,12 @@ object SettledEngine {
             usTaxpayer = if (a.has("us_taxpayer")) a.getBoolean("us_taxpayer") else null,
             beckham = if (a.has("beckham")) a.getBoolean("beckham") else null,
             requiresAnchors = a.optJSONArray("requires_anchors")?.strings()?.toSet() ?: emptySet(),
+            fnmtKinds = a.optJSONArray("fnmt_kinds")?.strings()?.map { FnmtKind.valueOf(it) }?.toSet(),
         )
-        val cta = r.optJSONObject("partner_cta")?.let {
+        fun ctaOf(key: String) = r.optJSONObject(key)?.let {
             PartnerCta(it.getJSONArray("partner_ids").strings(), it.getInt("show_from_days_before"))
         }
+        val cta = ctaOf("partner_cta")
         return SettledRule(
             id = r.getString("id"),
             country = r.optString("country", defaultCountry),
@@ -180,6 +189,7 @@ object SettledEngine {
             disputed = r.optBoolean("disputed"),
             variesByRegion = r.optBoolean("varies_by_region"),
             partnerCta = cta,
+            insuranceCta = ctaOf("insurance_cta"),
             action = r.optString("action").ifBlank { null },
         )
     }

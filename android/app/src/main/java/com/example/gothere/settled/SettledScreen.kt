@@ -217,24 +217,30 @@ private fun DeadlineCard(d: Deadline, paid: Boolean, highlighted: Boolean, onOpe
                         Text(stringResource(R.string.settled_open_passdgt))
                     }
                 }
-                PartnerCtaRow(d, R.string.settled_partner_cta, "timeline")
+                PartnerCtaRows(d, R.string.settled_partner_cta, "timeline")
                 Text(stringResource(R.string.settled_disclaimer), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
 
-/** Shows the first live partner for this rule once inside its CTA window. Hidden when none is live in the app feed. */
+/** Help (gestor/tax) CTA, then health insurance CTA, for one deadline. Each hides itself when not live. */
 @Composable
-private fun PartnerCtaRow(d: Deadline, label: Int, placement: String) {
+private fun PartnerCtaRows(d: Deadline, label: Int, placement: String) {
+    PartnerCtaRow(d, d.rule.partnerCta, label, placement, "help")
+    PartnerCtaRow(d, d.rule.insuranceCta, R.string.settled_insurance_cta, placement, "insurance")
+}
+
+/** Shows the first live partner for this CTA once inside its window. Hidden when none is live in the app feed. */
+@Composable
+private fun PartnerCtaRow(d: Deadline, cta: PartnerCta?, label: Int, placement: String, kind: String) {
     val context = LocalContext.current
-    val cta = d.rule.partnerCta ?: return
-    val inWindow = d.daysUntil == null || d.daysUntil <= cta.showFromDaysBefore || cta.showFromDaysBefore == 0
-    if (!inWindow) return
-    val hit = cta.partnerIds.firstNotNullOfOrNull { id -> PartnerLinks.urlForId(context, id, COUNTRY_ID)?.let { id to it } } ?: return
+    val hit = PartnerCtaPick.pick(cta, d.daysUntil) { id -> PartnerLinks.urlForId(context, id, COUNTRY_ID) } ?: return
+    val props = mapOf("partner" to hit.first, "rule_id" to d.rule.id, "placement" to placement, "kind" to kind)
+    LaunchedEffect(d.rule.id, hit.first, placement) { Analytics.log(Analytics.PARTNER_CTA_SHOWN, props) }
     Column(Modifier.padding(top = 6.dp)) {
         Button(onClick = {
-            Analytics.log(Analytics.PARTNER_CTA_CLICKED, mapOf("partner" to hit.first, "rule_id" to d.rule.id, "placement" to placement, "is_partner" to true))
+            Analytics.log(Analytics.PARTNER_CTA_CLICKED, props + ("is_partner" to true))
             openUrl(context, hit.second)
         }) { Text(stringResource(label)) }
         Text(stringResource(R.string.settled_partner_disclosure), style = MaterialTheme.typography.labelSmall)
@@ -283,7 +289,7 @@ private fun RenewalPack(p: SettledProfile, timeline: List<Deadline>, paid: Boole
                 }
                 scope.launch { if (TaskRepository().insertTasks(tasks).isSuccess) added = true }
             }) { Text(stringResource(if (added) R.string.settled_renewal_added else R.string.settled_renewal_add_tasks)) }
-            PartnerCtaRow(renewal, R.string.settled_renewal_help, "renewal_pack")
+            PartnerCtaRows(renewal, R.string.settled_renewal_help, "renewal_pack")
         }
     }
 }
@@ -409,6 +415,8 @@ fun SettledProfileForm(initial: SettledProfile?, onSaved: (SettledProfile) -> Un
     var age by remember { mutableStateOf(initial?.ageBracket ?: AgeBracket.UNDER_65) }
     var usTax by remember { mutableStateOf(initial?.usTaxpayer ?: true) }
     var beckham by remember { mutableStateOf(initial?.beckham ?: false) }
+    var fnmtExpiry by remember { mutableStateOf(initial?.fnmtExpiry) }
+    var fnmtKind by remember { mutableStateOf(initial?.fnmtKind ?: FnmtKind.UNKNOWN) }
     var showError by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -438,13 +446,21 @@ fun SettledProfileForm(initial: SettledProfile?, onSaved: (SettledProfile) -> Un
         SwitchRow(R.string.settled_us_taxpayer, usTax) { usTax = it }
         if (permit == PermitType.DNV) SwitchRow(R.string.settled_beckham, beckham) { beckham = it }
 
+        DateField(R.string.settled_date_fnmt_expiry, fnmtExpiry) { fnmtExpiry = it }
+        if (fnmtExpiry != null) {
+            Label(R.string.settled_fnmt_kind)
+            Chips(listOf(FnmtKind.RSA to R.string.settled_fnmt_rsa, FnmtKind.ECC to R.string.settled_fnmt_ecc,
+                FnmtKind.UNKNOWN to R.string.settled_fnmt_unknown), fnmtKind) { fnmtKind = it }
+            Text(stringResource(R.string.settled_fnmt_hint), style = MaterialTheme.typography.bodySmall)
+        }
+
         if (showError) Text(stringResource(R.string.settled_need_arrival), color = MaterialTheme.colorScheme.error)
         Button(modifier = Modifier.fillMaxWidth(), onClick = {
             val a = arrival
             if (a == null) { showError = true; return@Button }
             onSaved(SettledProfile(permitType = permit, permitIssue = issue, permitExpiry = expiry, arrival = a, padron = padron,
                 socialSecurity = ss, nationality = nat, licenceCountry = lic, ageBracket = age, usTaxpayer = usTax,
-                beckham = beckham && permit == PermitType.DNV))
+                beckham = beckham && permit == PermitType.DNV, fnmtExpiry = fnmtExpiry, fnmtKind = fnmtKind))
         }) { Text(stringResource(if (initial == null) R.string.settled_save else R.string.settled_save_edit)) }
         onCancel?.let { TextButton(onClick = it) { Text(stringResource(R.string.cancel_settled)) } }
         Text(stringResource(R.string.settled_disclaimer), style = MaterialTheme.typography.labelSmall)
