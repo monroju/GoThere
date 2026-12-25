@@ -33,6 +33,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -89,6 +90,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import com.example.gothere.Route
+import com.example.gothere.billing.MovePack
+import com.example.gothere.billing.PurchaseManager
 import com.example.gothere.model.Task
 import com.example.gothere.repository.SeedImportStore
 import com.example.gothere.repository.TaskRepository
@@ -104,11 +107,18 @@ import java.util.Locale
 fun TasksScreen(
     countryId: String = "spain",
     navController: NavHostController? = null,
+    onUnlockPlan: () -> Unit = {},
     vm: TasksViewModel = viewModel()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
+    val purchases = remember { PurchaseManager.getInstance(context) }
+    val ownedSKUs by purchases.ownedSKUs.collectAsState()
+    val subscription by purchases.subscriptionStatus.collectAsState()
+    val legacy by purchases.isLegacyPaidInstall.collectAsState()
+    val promoUntil by purchases.promoAccessUntil.collectAsState()
+    val hasFullPlan = remember(countryId, ownedSKUs, subscription, legacy, promoUntil) { purchases.hasFullPlan(countryId) }
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showSearch by rememberSaveable { mutableStateOf(false) }
@@ -562,14 +572,19 @@ fun TasksScreen(
                 }
 
                 // --- Task list ---
+                val lockedCount = filteredItems.count { MovePack.isLocked(it, hasFullPlan) }
+                val firstLocked = sections.firstOrNull { s -> s.tasks.any { MovePack.isLocked(it, hasFullPlan) } }
                 sections.forEach { section ->
                     item(key = "header_${countryId}_${section.phase}") {
                         PhaseHeader(section.phase ?: stringResource(R.string.phase_other_tasks))
                     }
+                    if (section === firstLocked) {
+                        item(key = "unlock_plan") { UnlockPlanCard(lockedCount, countryName, onUnlockPlan) }
+                    }
                     items(items = section.tasks,
                         key = { it.id ?: "${countryId}_${it.category}|${it.title}" }
                     ) { task ->
-                        TaskRow(
+                        if (MovePack.isLocked(task, hasFullPlan)) LockedTaskRow(task, onUnlockPlan) else TaskRow(
                             task = task,
                             onToggle = { vm.toggle(task) },
                             onSetDate = { datePickerTask = task },
@@ -584,6 +599,42 @@ fun TasksScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun UnlockPlanCard(lockedCount: Int, countryName: String, onUnlock: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+        Column(Modifier.padding(16.dp)) {
+            Text(pluralRes(R.plurals.plan_locked_title, lockedCount, lockedCount),
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(R.string.plan_locked_body, countryName), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = onUnlock, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.plan_locked_cta)) }
+        }
+    }
+}
+
+/** Title only: the how-to, links and date are what the pack unlocks. The user's own note stays readable. */
+@Composable
+private fun LockedTaskRow(task: Task, onUnlock: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.unlock), onClick = onUnlock),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(task.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                task.notes?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Icon(Icons.Default.Lock, contentDescription = stringResource(R.string.locked),
+                modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
         }
     }
 }

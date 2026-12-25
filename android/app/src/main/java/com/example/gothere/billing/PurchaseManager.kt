@@ -29,7 +29,8 @@ sealed class SubscriptionStatus {
     object GracePeriod : SubscriptionStatus()
     object Expired : SubscriptionStatus()
 
-    val isActive: Boolean get() = this is Active
+    /** Grace period: Google is retrying the payment and the user must keep access meanwhile. */
+    val isActive: Boolean get() = this is Active || this is GracePeriod
 
     /** Firestore-friendly representation. Wire format matches iOS `dictionaryRepresentation`. */
     fun toFirestoreMap(): Map<String, Any?> = when (this) {
@@ -89,6 +90,8 @@ class PurchaseManager private constructor(private val appContext: Context) : Pur
         const val PRODUCT_ARGENTINA = "com.gothere.argentina_pack"
         const val PRODUCT_HUNGARY = "com.gothere.hungary_pack"
         const val PRODUCT_UK_ANCESTRY = "com.gothere.uk_ancestry_pack"
+        /** Full Spain plan, for installs that did not get Spain free. See [MovePack]. */
+        const val PRODUCT_SPAIN = "com.gothere.spain_pack"
         const val PRODUCT_ALL_COUNTRIES = "com.gothere.all_countries"
 
         // New SKUs for the freemium pivot. Runtime-safe — queryProductDetails tolerates
@@ -107,9 +110,9 @@ class PurchaseManager private constructor(private val appContext: Context) : Pur
         const val PRODUCT_BUNDLE_SETTLED_LOCALISTA = "com.gothere.bundle_settled_localista" // placeholder, not queried
         val SETTLED_SKUS = setOf(PRODUCT_SETTLED_ANNUAL, PRODUCT_RESIDENCY_PASS)
 
-        /** Countries unlocked by the Europe region bundle. Excludes Spain (always free). */
+        /** Countries unlocked by the Europe region bundle. Spain is open to all, the bundle adds its full plan. */
         val EUROPE_BUNDLE_COUNTRIES = listOf(
-            "portugal", "ireland", "italy", "germany", "poland", "hungary", "uk_ancestry"
+            "spain", "portugal", "ireland", "italy", "germany", "poland", "hungary", "uk_ancestry"
         )
 
         /** Countries unlocked by the Americas region bundle. Excludes Canada (always free). */
@@ -117,7 +120,7 @@ class PurchaseManager private constructor(private val appContext: Context) : Pur
 
         val ALL_PAID_COUNTRIES = EUROPE_BUNDLE_COUNTRIES + AMERICAS_BUNDLE_COUNTRIES
 
-        // Spain and Canada are always free.
+        // Everyone can open Spain and Canada. Spain's full plan is sold separately (see MovePack).
         // Spain is GoThere's original launch destination.
         // Canada is free for the v1 launch of the Fast-Track Eligibility module to ride the Bill C-3 news cycle.
         internal val FREE_COUNTRIES = setOf("spain", "canada")
@@ -126,13 +129,14 @@ class PurchaseManager private constructor(private val appContext: Context) : Pur
         internal val LEGACY_INAPP_SKUS = setOf(
             PRODUCT_PORTUGAL, PRODUCT_MEXICO, PRODUCT_IRELAND, PRODUCT_ITALY,
             PRODUCT_GERMANY, PRODUCT_POLAND, PRODUCT_ARGENTINA, PRODUCT_HUNGARY,
-            PRODUCT_UK_ANCESTRY, PRODUCT_ALL_COUNTRIES
+            PRODUCT_UK_ANCESTRY, PRODUCT_SPAIN, PRODUCT_ALL_COUNTRIES
         )
         internal val BUNDLE_INAPP_SKUS = setOf(PRODUCT_EUROPE_BUNDLE, PRODUCT_AMERICAS_BUNDLE)
         internal val SUBSCRIPTION_SKUS = setOf(PRODUCT_ALL_ACCESS_MONTHLY, PRODUCT_ALL_ACCESS_ANNUAL)
 
         /** Countries each one-time product unlocks. */
         internal val COUNTRIES_BY_SKU: Map<String, List<String>> = mapOf(
+            PRODUCT_SPAIN to listOf("spain"),
             PRODUCT_PORTUGAL to listOf("portugal"),
             PRODUCT_MEXICO to listOf("mexico"),
             PRODUCT_IRELAND to listOf("ireland"),
@@ -512,6 +516,20 @@ class PurchaseManager private constructor(private val appContext: Context) : Pur
         if (hasAllAccess()) return true
         if (FirstWeekTrialService.unlocksCountry(appContext, countryId)) return true
         return _purchasedCountries.value.contains(countryId)
+    }
+
+    /**
+     * True when every step of the country's plan is open. Same as [isCountryUnlocked] except for
+     * [MovePack.PAID_PLAN_COUNTRIES], which anyone can open but whose later steps are sold.
+     */
+    fun hasFullPlan(countryId: String): Boolean {
+        if (countryId !in MovePack.PAID_PLAN_COUNTRIES) return isCountryUnlocked(countryId)
+        if (hasAllAccess()) return true
+        if (_ownedSKUs.value.any { countryId in COUNTRIES_BY_SKU[it].orEmpty() }) return true
+        return MovePack.isGrandfathered(
+            existingInstall = MovePack.isExistingInstall(appContext),
+            accountCreatedAtMs = auth.currentUser?.metadata?.creationTimestamp
+        )
     }
 
     /**

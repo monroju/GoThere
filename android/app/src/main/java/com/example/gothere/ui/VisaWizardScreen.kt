@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.gothere.model.QuestionOption
+import com.example.gothere.billing.MovePack
 import com.example.gothere.model.Task
 import com.example.gothere.model.WizardQuestion
 import com.example.gothere.model.WizardStep
@@ -38,6 +39,7 @@ import com.example.gothere.util.ReviewMilestone
 fun VisaWizardScreen(
     navController: NavHostController,
     countryId: String,
+    onOfferPlan: (String) -> Unit = {},
     vm: VisaWizardViewModel = viewModel()
 ) {
     val tracks by vm.availableTracks.collectAsState()
@@ -49,6 +51,8 @@ fun VisaWizardScreen(
     val isSaving by vm.isSaving.collectAsState()
     val saveComplete by vm.saveComplete.collectAsState()
     var showCompare by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val purchases = remember { com.example.gothere.billing.PurchaseManager.getInstance(context) }
 
     if (showCompare) {
         VisaCompareScreen(
@@ -134,6 +138,7 @@ fun VisaWizardScreen(
                     trackId = vm.selectedTrackId.value,
                     countryId = countryId,
                         tasks = generatedTasks,
+                        hasFullPlan = purchases.hasFullPlan(countryId),
                         isSaving = isSaving,
                         saveComplete = saveComplete,
                         onSave = { vm.saveTasksToFirestore() },
@@ -141,6 +146,12 @@ fun VisaWizardScreen(
                             navController.popBackStack()
                             navController.navigate("tasks") {
                                 launchSingleTop = true
+                            }
+                            // Once per install, and only when there is a price to show.
+                            if (!purchases.hasFullPlan(countryId) && purchases.productDetails.value.isNotEmpty() &&
+                                !MovePack.wasOfferShown(context)) {
+                                MovePack.markOfferShown(context)
+                                onOfferPlan(countryId)
                             }
                         }
                     )
@@ -446,6 +457,7 @@ private fun SummaryScreen(
     trackId: String?,
     countryId: String,
     tasks: List<Task>,
+    hasFullPlan: Boolean,
     isSaving: Boolean,
     saveComplete: Boolean,
     onSave: () -> Unit,
@@ -550,7 +562,13 @@ private fun SummaryScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium
                                 )
-                                task.dueAt?.let { millis ->
+                                if (MovePack.isLocked(task, hasFullPlan)) {
+                                    Text(
+                                        stringResource(R.string.plan_locked_step),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else task.dueAt?.let { millis ->
                                     Text(
                                         stringResource(R.string.wiz_due, dateFormat.format(Date(millis))),
                                         style = MaterialTheme.typography.bodySmall,

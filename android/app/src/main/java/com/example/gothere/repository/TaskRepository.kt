@@ -143,7 +143,8 @@ class TaskRepository {
                             createdAt = createdAt,
                             countryId = countryId,
                             links = links,
-                            notes = notes
+                            notes = notes,
+                            source = doc.getString("source") ?: if (doc.getString("seedKey").isNullOrBlank()) null else "seed"
                         )
                     )
                 } catch (t: Throwable) {
@@ -614,6 +615,7 @@ class TaskRepository {
         )
         task.description?.let { data["description"] = it }
         task.dueAt?.let { data["dueAt"] = it }
+        task.source?.let { data["source"] = it }
         task.links?.let { list ->
             data["links"] = list.map { mapOf("label" to it.label, "url" to it.url) }
         }
