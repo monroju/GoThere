@@ -32,6 +32,7 @@ object SettledEngine {
         p.permitExpiry?.let { out["permit_expiry"] = it }
         p.padron?.let { out["padron"] = it }
         p.socialSecurity?.let { out["social_security"] = it }
+        p.fnmtExpiry?.let { out["fnmt_expiry"] = it }
         // Licence clock runs from becoming a resident (DGT: "desde que hayas adquirido la
         // residencia normal", UK page also "fecha de entrada"). We use the earliest date we
         // know so the reminder is never late. Padrón is not a residency date.
@@ -48,6 +49,7 @@ object SettledEngine {
         if (a.ageBrackets != null && p.ageBracket !in a.ageBrackets) return false
         if (a.usTaxpayer != null && p.usTaxpayer != a.usTaxpayer) return false
         if (a.beckham != null && p.beckham != a.beckham) return false
+        if (a.fnmtKinds != null && p.fnmtKind !in a.fnmtKinds) return false
         if (!anchors.keys.containsAll(a.requiresAnchors)) return false
         return true
     }
@@ -59,7 +61,8 @@ object SettledEngine {
             val thisYear = clampedDate(today.year, trigger.month, trigger.day)
             if (thisYear >= today) thisYear else clampedDate(today.year + 1, trigger.month, trigger.day)
         }
-        is Trigger.Anchor -> anchors[trigger.anchor]?.let { base ->
+        is Trigger.Anchor -> anchors[trigger.anchor]?.let { raw ->
+            val base = trigger.notAfter?.let { cap -> minOf(raw, cap) } ?: raw
             fun occurrence(k: Int): LocalDate {
                 var d = base.plusMonths((trigger.years * 12 + trigger.months + k * trigger.repeatMonths).toLong())
                     .plusDays(trigger.days.toLong())
@@ -93,6 +96,64 @@ object SettledEngine {
             }
             .sortedWith(compareBy<Deadline> { it.date == null }.thenBy { it.date }.thenBy { it.rule.id })
     }
+
+    /** Funds a permit asks for, for the applicant plus [familyMembers] people. */
+    fun fundsNeeded(f: FundsRule, familyMembers: Int): FundsNeeded {
+        val n = familyMembers.coerceAtLeast(0)
+        val pct = f.applicantPct + (if (n >= 1) f.firstFamilyPct else 0) + (n - 1).coerceAtLeast(0) * f.otherFamilyPct
+        return if (f.basis == "annual") {
+            val annual = f.indexAnnualEur * pct / 100
+            FundsNeeded(monthlyEur = annual / 12, annualEur = annual, basis = f.basis, disputed = f.disputed)
+        } else {
+            val monthly = f.indexMonthlyEur * pct / 100
+            FundsNeeded(monthlyEur = monthly, annualEur = monthly * 12, basis = f.basis, disputed = f.disputed)
+        }
+    }
+
+    /** Stable key for one checklist item: a reworded item starts unticked again. */
+    fun readinessKey(ruleId: String, item: String): String = "$ruleId|${item.trim().hashCode()}"
+
+    /** (ready, total) for a checklist against the set of ticked keys. */
+    fun readiness(ruleId: String, checklist: List<String>, ticked: Set<String>): Pair<Int, Int> =
+        checklist.count { readinessKey(ruleId, it) in ticked } to checklist.size
+
+    /** "Q1" (January to March) or "Q4" (October to December); null outside check-up season. */
+    fun reviewSeason(today: LocalDate): String? = when (today.monthValue) {
+        in 1..3 -> "Q1"
+        in 10..12 -> "Q4"
+        else -> null
+    }
+
+    /** Storage key for one check-up, e.g. "2026-Q4". */
+    fun reviewPeriod(today: LocalDate): String? = reviewSeason(today)?.let { "${today.year}-$it" }
+
+    /** Questions for this profile and season, most urgent first. */
+    fun reviewQuestions(rules: SettledRules, p: SettledProfile, season: String): List<ReviewQuestion> {
+        val byId = rules.rules.associateBy { it.id }
+        val anchors = anchors(p)
+        return rules.review
+            .filter { q -> season in q.seasons && q.ruleIds.any { id -> byId[id]?.let { applies(it, p, anchors) } == true } }
+            .sortedWith(compareBy({ it.priority }, { it.id }))
+    }
+
+    /** First rule behind a question that applies to the profile (its source is the question's source). */
+    fun reviewRule(rules: SettledRules, p: SettledProfile, q: ReviewQuestion): SettledRule? {
+        val anchors = anchors(p)
+        return q.ruleIds.firstNotNullOfOrNull { id -> rules.rules.firstOrNull { it.id == id && applies(it, p, anchors) } }
+    }
+
+    fun reviewResult(questions: List<ReviewQuestion>, answers: Map<String, Boolean>): ReviewResult {
+        val answered = questions.filter { it.id in answers }
+        return ReviewResult(
+            yes = answered.count { answers[it.id] == true },
+            answered = answered.size,
+            total = questions.size,
+            gaps = questions.filter { answers[it.id] == false },
+        )
+    }
+
+    /** Rows that may go to the Localista bridge doc: Digital ID rows stay on the device. */
+    fun bridgeRows(timeline: List<Deadline>): List<Deadline> = timeline.filter { it.rule.category != Category.DIGITAL_ID }
 
     /** Upcoming dated items, soonest first; used for the Localista bridge doc. */
     fun nextDeadlines(timeline: List<Deadline>, n: Int = 3): List<Deadline> =
@@ -133,7 +194,36 @@ object SettledEngine {
         val skus = o.optJSONObject("skus")?.let { s -> s.keys().asSequence().associateWith { s.getString(it) } } ?: emptyMap()
         val arr = o.getJSONArray("rules")
         val rules = (0 until arr.length()).map { parseRule(arr.getJSONObject(it), o.getString("country"), es) }
-        return SettledRules(o.getInt("version"), o.getString("country"), values, tracker, rules, skus)
+        val funds = o.optJSONObject("funds")?.let { f ->
+            f.keys().asSequence().filterNot { it.startsWith("_") }.associate { k ->
+                val x = f.getJSONObject(k)
+                PermitType.valueOf(k) to FundsRule(
+                    index = x.getString("index"),
+                    indexMonthlyEur = x.getDouble("index_monthly_eur"),
+                    indexAnnualEur = x.getDouble("index_annual_eur"),
+                    applicantPct = x.getInt("applicant_pct"),
+                    firstFamilyPct = x.getInt("first_family_pct"),
+                    otherFamilyPct = x.getInt("other_family_pct"),
+                    basis = x.getString("basis"),
+                    sourceUrl = x.getString("source_url"),
+                    lastVerified = LocalDate.parse(x.getString("last_verified")),
+                    disputed = x.optBoolean("disputed"),
+                )
+            }
+        } ?: emptyMap()
+        val rv = o.optJSONArray("review")
+        val review = (0 until (rv?.length() ?: 0)).map { i ->
+            val q = rv!!.getJSONObject(i)
+            ReviewQuestion(
+                id = q.getString("id"),
+                ruleIds = q.getJSONArray("rule_ids").strings(),
+                seasons = q.getJSONArray("seasons").strings().toSet(),
+                priority = q.getInt("priority"),
+                text = (if (es) q.optJSONObject("es")?.optString("text")?.takeIf { it.isNotBlank() } else null) ?: q.getString("text"),
+                task = (if (es) q.optJSONObject("es")?.optString("task")?.takeIf { it.isNotBlank() } else null) ?: q.getString("task"),
+            )
+        }
+        return SettledRules(o.getInt("version"), o.getString("country"), values, tracker, rules, skus, funds, review)
     }
 
     private fun parseRule(r: JSONObject, defaultCountry: String, es: Boolean = false): SettledRule {
@@ -144,6 +234,7 @@ object SettledEngine {
                 anchor = tr.getString("anchor"),
                 years = tr.optInt("years"), months = tr.optInt("months"), days = tr.optInt("days"),
                 repeatMonths = tr.optInt("repeat_months"), alignYearEnd = tr.optBoolean("align_year_end"),
+                notAfter = tr.optString("not_after").ifBlank { null }?.let(LocalDate::parse),
             )
             "annual" -> Trigger.Annual(tr.getInt("month"), tr.getInt("day"))
             "info" -> Trigger.Info
@@ -158,10 +249,12 @@ object SettledEngine {
             usTaxpayer = if (a.has("us_taxpayer")) a.getBoolean("us_taxpayer") else null,
             beckham = if (a.has("beckham")) a.getBoolean("beckham") else null,
             requiresAnchors = a.optJSONArray("requires_anchors")?.strings()?.toSet() ?: emptySet(),
+            fnmtKinds = a.optJSONArray("fnmt_kinds")?.strings()?.map { FnmtKind.valueOf(it) }?.toSet(),
         )
-        val cta = r.optJSONObject("partner_cta")?.let {
+        fun ctaOf(key: String) = r.optJSONObject(key)?.let {
             PartnerCta(it.getJSONArray("partner_ids").strings(), it.getInt("show_from_days_before"))
         }
+        val cta = ctaOf("partner_cta")
         return SettledRule(
             id = r.getString("id"),
             country = r.optString("country", defaultCountry),
@@ -180,6 +273,7 @@ object SettledEngine {
             disputed = r.optBoolean("disputed"),
             variesByRegion = r.optBoolean("varies_by_region"),
             partnerCta = cta,
+            insuranceCta = ctaOf("insurance_cta"),
             action = r.optString("action").ifBlank { null },
         )
     }
