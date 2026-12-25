@@ -231,7 +231,7 @@ class DestinationRepository(
 
             // Get existing seed keys
             val existingDocs = tasksCol.get().await().documents
-            val existingKeys = existingDocs.mapNotNull { it.getString("seedKey") }.toHashSet()
+            val existingKeys = existingDocs.mapNotNull { currentSeedKey(destinationId, it) }.toHashSet()
 
             var added = 0
             var skipped = 0
@@ -337,7 +337,7 @@ class DestinationRepository(
                             seedKey = doc.getString("seedKey"),
                             order = doc.getLong("order")?.toInt() ?: 0,
                             links = parseLinks(doc.get("links"))
-                        )
+                        ).let(SeedCorrections::fix)
                     } catch (e: Exception) {
                         Log.e(TAG, "Failed to parse task ${doc.id}", e)
                         null
@@ -354,6 +354,22 @@ class DestinationRepository(
             }
 
         awaitClose { listener.remove() }
+    }
+
+    /** Saved seedKey, or the key of the corrected title when the saved title was wrong. */
+    private fun currentSeedKey(
+        destinationId: String,
+        doc: com.google.firebase.firestore.DocumentSnapshot
+    ): String? {
+        val saved = doc.getString("title").orEmpty()
+        val current = SeedCorrections.currentTitle(destinationId, saved)
+        if (current == saved) return doc.getString("seedKey")
+        return DestinationTask.generateSeedKey(
+            destinationId = destinationId,
+            visaTrackId = doc.getString("visaTrackId").orEmpty(),
+            phaseId = doc.getString("phaseId").orEmpty(),
+            title = current
+        )
     }
 
     private fun parseLinks(raw: Any?): List<Link>? {
@@ -432,7 +448,7 @@ class DestinationRepository(
 
             // Get existing seed keys in new location
             val existingKeys = newTasksCol.get().await().documents
-                .mapNotNull { it.getString("seedKey") }
+                .mapNotNull { currentSeedKey(DestinationConfig.SPAIN, it) }
                 .toHashSet()
 
             var migrated = 0
@@ -447,7 +463,7 @@ class DestinationRepository(
                     destinationId = DestinationConfig.SPAIN,
                     visaTrackId = DestinationConfig.SPAIN_NON_LUCRATIVE,
                     phaseId = phaseId,
-                    title = title
+                    title = SeedCorrections.currentTitle(DestinationConfig.SPAIN, title)
                 )
 
                 if (existingKeys.contains(seedKey)) {
