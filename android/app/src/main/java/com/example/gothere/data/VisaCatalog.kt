@@ -26,7 +26,7 @@ object VisaCatalog {
             "es_non_lucrative", monthlyIncomeEUR = 2400),
         VisaInfo("es_dnv", "spain", "🇪🇸", "Spain", "Digital Nomad Visa", "DNV",
             VisaCategory.DigitalNomad,
-            "~€2,572/mo from non-Spanish employer (consulate); ~€3,001 often asked in Spain", "10 business days (consulate) / 20 days (in Spain)", "1-3yr renewable to 5y", "Foreign employer only",
+            "~€2,572/mo from non-Spanish employer (200% of the monthly minimum wage)", "10 business days (consulate) / 20 days (in Spain)", "1-3yr renewable to 5y", "Foreign employer only",
             "5 years", "10y (2y Latin Am/Sephardic)", "$190 consular fee (US) + lawyer optional",
             listOf("Beckham Law tax regime 24% flat", "Apply in-country as tourist", "Can include family"),
             listOf("Must prove 3yr employment history", "Cannot have >20% Spanish clients", "Hacienda audit risk"),
