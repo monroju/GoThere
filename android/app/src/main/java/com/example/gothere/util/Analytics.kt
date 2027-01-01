@@ -28,6 +28,10 @@ object Analytics {
     const val VISA_COMPARE_VIEWED = "visa_compare_viewed"
     const val ACTIVATED = "activated"
 
+    // Funnel. `destination` and `visa_pathway` also ride on every event as super properties.
+    const val DESTINATION_SELECTED = "destination_selected"         // destination, previous, placement
+    const val AFFILIATE_CLICKED = "affiliate_clicked"               // partner_id, placement, destination
+
     // Monetization
     const val PAYWALL_VIEWED = "paywall_viewed"
     const val PAYWALL_DISMISSED = "paywall_dismissed"
@@ -69,6 +73,31 @@ object Analytics {
     private const val KEY_ACTIVATED = "activated_v1"
     const val KEY_ACQ_SOURCE = "acq_source_v1"
 
+    private const val KEY_DESTINATION = "destination"
+    private const val KEY_PATHWAY = "visa_pathway"
+
+    /** Paywall and purchase events: `source` is also sent as `paywall_placement` (same as iOS). */
+    private val placementEvents = setOf(
+        PAYWALL_VIEWED, PAYWALL_DISMISSED, PURCHASE_STARTED, PURCHASE_COMPLETED, PURCHASE_FAILED
+    )
+
+    /** Pure, unit tested: drops nulls and adds `paywall_placement`. */
+    fun enrich(event: String, properties: Map<String, Any?>): Map<String, Any> {
+        val out = mutableMapOf<String, Any>()
+        properties.forEach { (k, v) -> if (v != null) out[k] = v }
+        if (event in placementEvents) out["source"]?.let { out.putIfAbsent("paywall_placement", it) }
+        return out
+    }
+
+    data class LoggedEvent(val atMillis: Long, val name: String, val properties: Map<String, Any>)
+    private const val MAX_RECENT = 200
+    private val recent = ArrayDeque<LoggedEvent>()
+
+    /** Newest first. Filled only in internal builds, for the debug screen. */
+    fun recentEvents(): List<LoggedEvent> = synchronized(recent) { recent.toList().asReversed() }
+
+    val isInternal: Boolean by lazy { ::appContext.isInitialized && isInternalBuild() }
+
     private val activationEvents = setOf(
         WIZARD_COMPLETED, DECISION_TREE_COMPLETED, ANCESTRY_RESULT_VIEWED, VISA_COMPARE_VIEWED
     )
@@ -90,9 +119,38 @@ object Analytics {
     }
 
     fun log(event: String, properties: Map<String, Any?> = emptyMap()) {
-        runCatching { PostHog.capture(event, properties = properties.filterValues { it != null }.mapValues { it.value!! }) }
+        val props = enrich(event, properties)
+        runCatching { PostHog.capture(event, properties = props) }
+        if (isInternal) {
+            android.util.Log.d("GTAnalytics", "$event $props")
+            synchronized(recent) {
+                recent.addLast(LoggedEvent(System.currentTimeMillis(), event, props))
+                if (recent.size > MAX_RECENT) recent.removeFirst()
+            }
+        }
         if (event == PURCHASE_COMPLETED) lastPurchaseAt = System.currentTimeMillis()
         if (event in activationEvents) markActivated(event)
+    }
+
+    /** Country now in use. Sent with every later event. */
+    fun setDestination(id: String) = setSuper(KEY_DESTINATION, id)
+
+    /** Visa track chosen in the wizard. Sent with every later event. */
+    fun setVisaPathway(trackId: String) = setSuper(KEY_PATHWAY, trackId)
+
+    fun destinationSelected(id: String, previous: String, placement: String) {
+        setDestination(id)
+        log(DESTINATION_SELECTED, mapOf("destination" to id, "previous" to previous, "placement" to placement))
+    }
+
+    /** Only for links that carry our tracking code. */
+    fun affiliateClicked(partnerId: String, placement: String, destination: String) =
+        log(AFFILIATE_CLICKED, mapOf("partner_id" to partnerId, "placement" to placement, "destination" to destination))
+
+    private fun setSuper(key: String, value: String) {
+        if (!::appContext.isInitialized) return
+        prefs().edit().putString(key, value).apply()
+        runCatching { PostHog.register(key, value) }
     }
 
     /** True when a purchase completed at or after [sinceMillis] (closing the paywall then is not a dismissal). */
@@ -146,6 +204,7 @@ object Analytics {
             PostHog.register("install_week", installWeek)
             PostHog.register("acq_source", storedSource())
             PostHog.register("is_internal", isInternalBuild())
+            listOf(KEY_DESTINATION, KEY_PATHWAY).forEach { k -> prefs().getString(k, null)?.let { PostHog.register(k, it) } }
         }
     }
 

@@ -562,6 +562,7 @@ private fun openResource(context: android.content.Context, resource: ResourceIte
             Analytics.PARTNER_LINK_TAPPED,
             mapOf("partner" to partner, "country_id" to countryId, "is_partner" to (url != resource.url))
         )
+        if (url != resource.url) Analytics.affiliateClicked(partner, "resources", countryId)
     }
     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 }

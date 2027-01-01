@@ -1,10 +1,10 @@
 {
   "_note": "Play release notes for the Android release workflow. Update versionCode and notes for every release, max 500 characters each.",
-  "versionCode": 49,
+  "versionCode": 52,
   "notes": {
-    "en-US": "Spain updates: corrected the income needed for family members on the non-lucrative visa, and the driving steps for US license holders. The Add Task button is no longer hidden by the keyboard.",
-    "es-ES": "Novedades sobre España: corregidos los ingresos necesarios por familiar en el visado no lucrativo y los pasos para conducir con un permiso de EE. UU. El teclado ya no tapa el botón de añadir tarea.",
-    "es-419": "Novedades sobre España: corregidos los ingresos necesarios por familiar en el visado no lucrativo y los pasos para conducir con un permiso de EE. UU. El teclado ya no tapa el botón de añadir tarea.",
-    "es-US": "Novedades sobre España: corregidos los ingresos necesarios por familiar en el visado no lucrativo y los pasos para conducir con un permiso de EE. UU. El teclado ya no tapa el botón de añadir tarea."
+    "en-US": "Updated for 2027: income figures for Spain and Portugal, Mexico's visa and resident card fees, and Germany's Blue Card salary. The Poland LGBTQ+ note is corrected too.",
+    "es-ES": "Actualizado para 2027: ingresos exigidos en España y Portugal, tasas de visado y tarjeta de residente en México y salario de la Tarjeta Azul en Alemania. También corregimos la nota LGBTQ+ de Polonia.",
+    "es-419": "Actualizado para 2027: ingresos exigidos en España y Portugal, tasas de visado y tarjeta de residente en México y salario de la Tarjeta Azul en Alemania. También corregimos la nota LGBTQ+ de Polonia.",
+    "es-US": "Actualizado para 2027: ingresos exigidos en España y Portugal, tasas de visado y tarjeta de residente en México y salario de la Tarjeta Azul en Alemania. También corregimos la nota LGBTQ+ de Polonia."
   }
 }

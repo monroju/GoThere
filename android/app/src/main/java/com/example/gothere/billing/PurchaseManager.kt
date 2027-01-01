@@ -448,7 +448,7 @@ class PurchaseManager private constructor(private val appContext: Context) : Pur
             "product_id" to productId,
             "reason" to reason,
             "source" to com.example.gothere.util.Analytics.paywallSource
-        ))
+        ) + productId?.let { priceProps(it) }.orEmpty())
         pendingProductId = null
     }
 

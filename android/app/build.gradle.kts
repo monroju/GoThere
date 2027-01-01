@@ -30,8 +30,8 @@ android {
         minSdk = 24
         // Play requires target API 36 by Aug 30 2026 or updates get rejected.
         targetSdk = 36
-        versionCode = 49
-        versionName = "1.15.7"
+        versionCode = 52
+        versionName = "1.15.9"
         vectorDrawables.useSupportLibrary = true
     }
 
@@ -130,7 +130,6 @@ dependencies {
 
     // Firebase (use BOM to align) — 33.x ships 16 KB-aligned native libs
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
-    implementation("com.google.firebase:firebase-analytics-ktx")
     implementation("com.google.firebase:firebase-crashlytics-ktx")
     implementation("com.google.firebase:firebase-auth-ktx")
     implementation("com.google.firebase:firebase-firestore-ktx")

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Permissions required for Firebase and Network connectivity -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -16,6 +17,11 @@
 
     <!-- Document scanner (Scan a Document feature) -->
     <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- MapLibre adds these; GoThere never reads location. Strip them so Play
+         does not ask for a Location permissions declaration. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application

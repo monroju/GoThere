@@ -122,6 +122,7 @@ fun PaywallDialog(
             "variant" to "v1",
             "country_id" to countryId,
             "products_shown" to productDetails.keys.sorted(),
+            "prices_loaded" to productDetails.isNotEmpty(),
             "default_product" to (preferredSubProductId ?: "none")
         ))
         onDispose {

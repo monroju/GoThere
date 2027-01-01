@@ -67,6 +67,7 @@ class VisaWizardViewModel(app: Application) : AndroidViewModel(app) {
     fun selectTrack(trackId: String) {
         _selectedTrackId.value = trackId
         _selectedTrack.value = _config.value?.tracks?.get(trackId)
+        com.example.gothere.util.Analytics.setVisaPathway(trackId)
         _currentStep.value = 1
         _answers.value = emptyMap()
         _generatedTasks.value = emptyList()
