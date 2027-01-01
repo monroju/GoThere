@@ -31,6 +31,7 @@ object Analytics {
     // Funnel. `destination` and `visa_pathway` also ride on every event as super properties.
     const val DESTINATION_SELECTED = "destination_selected"         // destination, previous, placement
     const val AFFILIATE_CLICKED = "affiliate_clicked"               // partner_id, placement, destination
+    const val GUIDE_OPENED = "guide_opened"                         // cc, guide (same names as iOS)
 
     // Monetization
     const val PAYWALL_VIEWED = "paywall_viewed"
@@ -146,6 +147,9 @@ object Analytics {
     /** Only for links that carry our tracking code. */
     fun affiliateClicked(partnerId: String, placement: String, destination: String) =
         log(AFFILIATE_CLICKED, mapOf("partner_id" to partnerId, "placement" to placement, "destination" to destination))
+
+    /** A country guide opened (Resources tools, visa comparison). */
+    fun guideOpened(guide: String, cc: String) = log(GUIDE_OPENED, mapOf("cc" to cc, "guide" to guide))
 
     private fun setSuper(key: String, value: String) {
         if (!::appContext.isInitialized) return
