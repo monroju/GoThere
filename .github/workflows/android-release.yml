@@ -1,10 +1,16 @@
 name: Android release AAB
 
-# Manual: Actions > Android release AAB > Run workflow.
+# Runs by itself when a merge to main changes the release notes (that is, a new version), and
+# by hand: Actions > Android release AAB > Run workflow.
 # Builds the signed release bundle from repo secrets, checks it is signed with the
-# GoThere upload key, keeps it as an artifact and (upload=true) puts it on the Play
+# GoThere upload key, keeps it as an artifact and (after a merge, or upload=true) puts it on the Play
 # production track as a DRAFT release. Starting the rollout stays a manual click in Play Console.
 on:
+  push:
+    branches: [main]
+    paths:
+      - "android/release_notes.json"
+      - ".github/workflows/android-release.yml"
   workflow_dispatch:
     inputs:
       upload:
@@ -104,7 +110,7 @@ jobs:
           retention-days: 14
 
       - name: Upload to Play (draft release)
-        if: ${{ inputs.upload }}
+        if: ${{ inputs.upload || github.event_name == 'push' }}
         env:
           PLAY_SA_JSON: ${{ secrets.PLAY_SA_JSON }}
         run: |
