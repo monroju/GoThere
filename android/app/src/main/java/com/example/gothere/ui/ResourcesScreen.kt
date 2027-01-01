@@ -70,6 +70,23 @@ enum class ResourceTool {
     Investment, Concierge, PolicyWatch, RightsSafety, CareContinuity, Ancestry, Compare
 }
 
+/** `guide` value for guide_opened, matching the iOS names. Null for Compare: VisaCompareScreen logs it. */
+internal fun ResourceTool.guideName(): String? = when (this) {
+    ResourceTool.StartHere -> "start_here"
+    ResourceTool.CostCalc -> "move_cost"
+    ResourceTool.Family -> "family"
+    ResourceTool.RemoteWork -> "remote_work"
+    ResourceTool.Healthcare -> "healthcare"
+    ResourceTool.Timeline -> "timeline"
+    ResourceTool.Investment -> "investment"
+    ResourceTool.Concierge -> "concierge"
+    ResourceTool.PolicyWatch -> "policy_watch"
+    ResourceTool.RightsSafety -> "rights_safety"
+    ResourceTool.CareContinuity -> "care_continuity"
+    ResourceTool.Ancestry -> "ancestry"
+    ResourceTool.Compare -> null
+}
+
 /** Reusable CTA row for a tier-targeting tool. */
 @Composable
 private fun ToolCta(
@@ -133,6 +150,10 @@ fun ResourcesScreen(
     // Hardware-back dismisses the active tool back to the Resources list (iOS gets this
     // free via NavigationLink).
     BackHandler(enabled = activeTool != null) { activeTool = null }
+
+    LaunchedEffect(activeTool) {
+        activeTool?.guideName()?.let { Analytics.guideOpened(it, countryId) }
+    }
 
     when (activeTool) {
         ResourceTool.StartHere -> {
