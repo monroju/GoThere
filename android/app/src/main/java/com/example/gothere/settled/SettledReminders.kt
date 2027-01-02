@@ -49,7 +49,7 @@ object SettledReminders {
         val profile = SettledStore.profile(context) ?: return
         val rules = SettledStore.rules(context)
         val today = LocalDate.now()
-        val tl = SettledEngine.timeline(profile, rules, today)
+        val tl = SettledEngine.timeline(profile, rules, today, SettledStore.letters(context))
         val titles = tl.associate { it.rule.id to it.rule.title }
         val keys = mutableSetOf<String>()
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
