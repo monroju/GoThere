@@ -503,6 +503,8 @@
     <string name="scan_disclaimer">GoThere explains documents to help you understand them. It is not legal, tax, or immigration advice. Always verify with the office that sent it, or a qualified professional, before acting.</string>
     <string name="scan_document">Document</string>
     <string name="scan_from_doc">From the document:</string>
+    <string name="scan_add_to_settled">Add to my Settled timeline</string>
+    <string name="scan_added_to_settled">Added to your Settled timeline</string>
     <string name="scan_intro_body">Photograph any official letter or form — from immigration, tax, your landlord, the bank, or the health service. We explain it in plain English and flag any deadline, even if it\'s in another language.</string>
     <string name="scan_intro_title">Got a letter you can\'t read?</string>
     <plurals name="scan_left">
